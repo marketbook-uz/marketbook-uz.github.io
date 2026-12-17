@@ -64,7 +64,6 @@ function addForm() {
     <form id="fAdd" novalidate>
       <label class="f"><span>Telefon raqami (login)</span><input id="nPhone" type="tel" inputmode="tel" placeholder="90 123 45 67" required></label>
       <label class="f"><span>Doʻkon / ismi</span><input id="nShop" placeholder="Masalan: Axmad, kiyim doʻkoni"></label>
-      <label class="f"><span>Parol</span><input id="nPw" value="${genPw()}" autocomplete="off"></label>
       <span class="f" style="margin-bottom:4px"><span>Toʻlagan tarifi</span></span>
       <div class="ext" id="nPlan">${[2, 6, 12].map((n, i) => `<button type="button" data-pm="${n}" class="${i === 0 ? 'acc' : ''}">${n === 12 ? '1 yil' : n + ' oy'}<small>${esc((CFG.plans || [])[i]?.price || '')}</small></button>`).join('')}</div>
       <div class="aerr" id="nErr" role="alert"></div>
@@ -75,21 +74,21 @@ function addForm() {
   $('nPlan').addEventListener('click', e => { const b = e.target.closest('[data-pm]'); if (!b) return; months = +b.dataset.pm; $('nPlan').querySelectorAll('button').forEach(x => x.classList.toggle('acc', x === b)); });
   $('fAdd').onsubmit = async e => {
     e.preventDefault();
-    const phone = $('nPhone').value, pw = $('nPw').value.trim(), shop = $('nShop').value.trim();
+    const phone = $('nPhone').value, pw = genPw() + genPw(), shop = $('nShop').value.trim();
     const label = months === 12 ? '1 yillik' : months + ' oylik';
     $('nErr').textContent = ''; $('nGo').disabled = true;
     const { data, error } = await sb.rpc('daftar_admin_create', { p_phone: phone, p_password: pw, p_shop: shop || null, p_months: months, p_note: `${label} toʻlandi ${dstr(tashToday())}` });
     $('nGo').disabled = false;
     if (error) { $('nErr').textContent = errMsg(error); return; }
     await load();
-    const m = rows.find(r => r.merchant_id === data);
-    const txt = loginText(m ? m.phone : phone.replace(/\D/g, ''), pw);
     openSheet(`<h2>Hisob ochildi ✓</h2>
-      <p style="margin:0 0 4px;color:var(--mut)">Matnni nusxalab saqlab qoʻying. Mijozning ilovasi tayyor boʻlib, uni ulaganingizdan keyin Telegram orqali yuboring. (Parol esdan chiqsa: mijozni bosib «Yangi parol».)</p>
-      <div class="kv">${esc(txt)}</div>
-      <button type="button" class="acc" style="width:100%;margin-bottom:8px" id="cpNew">Nusxalash</button>
+      <div class="kv">Endi navbat ilovaga:
+1. Claude'ga shu mijoz nima sotishini va unga nimalar kerakligini yozing.
+2. Ilova tayyor boʻlgach, shu yerda mijozni bosib, «Ilova» roʻyxatidan tanlab «Ulash»ni bosing.
+3. Keyin «📤 Yuborish uchun matn» tugmasi chiqadi: nusxalab, Telegram orqali yuborasiz.</div>
+      <button type="button" class="acc" style="width:100%;margin-bottom:8px" id="goM">Mijozni ochish</button>
       <button type="button" style="width:100%" data-close>Yopish</button>`);
-    $('cpNew').onclick = () => copy(txt, 'Nusxalandi. Endi Telegram ga qoʻying');
+    $('goM').onclick = () => merchantSheet(data);
   };
 }
 
@@ -104,6 +103,7 @@ Muddat: <b>${dstr(m.paid_until)}</b> gacha (${d >= 0 ? d + ' kun qoldi' : 'tugag
 Ochilgan: ${dstr(m.created_at)}${m.last_sign_in_at ? '\nOxirgi kirish: ' + dstr(m.last_sign_in_at) : ''}${m.note ? '\nIzoh: ' + esc(m.note) : ''}</div>
     <h3>Toʻlov qildi — muddatni uzaytirish</h3>
     <div class="ext">${months.map((n, i) => `<button type="button" class="${i === 2 ? 'acc' : ''}" data-ext="${n}">+${n === 12 ? '1 yil' : n + ' oy'}<small>${esc(pl[i]?.price || '')}</small></button>`).join('')}</div>
+    ${m.app ? `<button type="button" class="acc" style="width:100%;min-height:54px;font-size:17px;margin:4px 0 6px" id="sSend">📤 Yuborish uchun matn</button>` : `<div class="kv" style="color:var(--mut)">Ilova hali ulanmagan. Tayyor boʻlgach, pastdan tanlab «Ulash»ni bosing, keyin yuborish tugmasi chiqadi.</div>`}
     <h3>Ilova</h3>
     <div class="bar"><select id="sApp"><option value="">Tayyor emas (boʻsh ekran)</option>${APPS.map(a => `<option value="${esc(a.id)}"${a.id === m.app ? ' selected' : ''}>${esc(a.name)}</option>`).join('')}</select><button type="button" class="pri" id="sAppGo">Ulash</button></div>
     <h3>Sanani oʻzi tanlash</h3>
@@ -156,17 +156,21 @@ Ochilgan: ${dstr(m.created_at)}${m.last_sign_in_at ? '\nOxirgi kirish: ' + dstr(
     if (error) return toast(errMsg(error));
     toast('Bloklandi'); await load(); merchantSheet(id);
   };
-  $('sPw').onclick = async () => {
-    const pw = genPw();
-    if (!confirm(`Yangi parol: ${pw}\nEski parol ishlamay qoladi. Davom etilsinmi?`)) return;
+  if ($('sSend')) $('sSend').onclick = () => sendText(m, true);
+  $('sPw').onclick = () => sendText(m, false);
+}
+async function sendText(m, first) {
+  const id = m.merchant_id, pw = genPw();
+  if (!confirm(first ? 'Mijoz uchun parol yaratilib, yuborish matni tayyorlanadi. Avval yuborilgan parol boʻlsa, u ishlamay qoladi. Davom etilsinmi?' : `Yangi parol: ${pw}\nEski parol ishlamay qoladi. Davom etilsinmi?`)) return;
+  {
     const { error } = await sb.rpc('daftar_admin_password', { p_merchant: id, p_password: pw });
     if (error) return toast(errMsg(error));
     const txt = loginText(m.phone, pw);
-    openSheet(`<h2>Yangi parol ✓</h2><div class="kv">${esc(txt)}</div>
+    openSheet(`<h2>${first ? 'Yuborishga tayyor ✓' : 'Yangi parol ✓'}</h2><p style="margin:0 0 4px;color:var(--mut)">Nusxalab, mijozga Telegram orqali yuboring:</p><div class="kv">${esc(txt)}</div>
       <button type="button" class="acc" style="width:100%;margin-bottom:8px" id="cpPw">Nusxalash</button>
       <button type="button" style="width:100%" data-close>Yopish</button>`);
-    $('cpPw').onclick = () => copy(txt);
-  };
+    $('cpPw').onclick = () => copy(txt, 'Nusxalandi. Endi Telegram ga qoʻying');
+  }
 }
 
 /* ---------- hodisalar ---------- */
