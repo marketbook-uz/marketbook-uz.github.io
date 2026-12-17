@@ -82,7 +82,7 @@ function showLock() {
   $('lockContact').textContent = CFG.contact || '';
   put('lockPlans', plansHtml());
 }
-let trial = false;
+let trial = false, isAdmin = false;
 function plansHtml() {
   const pl = CFG.plans || [];
   if (!pl.length) return '';
@@ -216,6 +216,7 @@ function renderSettings() {
     <div class="s" style="color:var(--mut);font-size:14px">Логин: ${esc(m.phone ? '+' + m.phone : (me.email || '').split('@')[0])}</div>
     <div class="s" style="font-size:14px;margin-top:4px">${trial ? 'Бепул синов' : 'Обуна'}: <b>${paidUntil ? dstr(paidUntil) + ' гача' : '—'}</b>${daysLeft() >= 0 ? ` (${daysLeft()} кун қолди)` : ''}</div>
 
+    ${isAdmin ? '<a class="paycall" style="background:var(--ink);color:var(--bg)" href="admin.html">Админ панели: мижозлар ва муддатлар</a>' : ''}
     <h3>Тарифлар</h3>
     ${plansHtml()}
 
@@ -684,6 +685,7 @@ async function startApp(user) {
   try { if (!(await checkSub())) return showLock(); }
   catch (e) { $('auth').hidden = false; txt('aErr', 'Уланиб бўлмади: ' + u(e.message || e) + '. Интернетни текширинг.'); me = null; return; }
   $('app').hidden = false; render();
+  try { sb.rpc('daftar_is_admin').then(({ data }) => { isAdmin = data === true; if (view === 'settings') render(); }, () => {}); } catch (e) {}
   try { await loadAll(); render(); listen(); }
   catch (e) { $('warn').hidden = false; txt('warn', 'Маълумотларни юклаб бўлмади: ' + u(e.message || e) + '. Саҳифани янгиланг.'); }
 }

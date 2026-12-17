@@ -1,0 +1,121 @@
+-- Бозор дафтари: админ (дастур эгаси) учун функциялар.
+-- Supabase -> SQL Editor га тўлиқ қўйиб, Run босинг. Қайта ишга туширса бўлади.
+
+create table if not exists public.daftar_admins (
+  user_id uuid primary key references auth.users(id) on delete cascade
+);
+alter table public.daftar_admins enable row level security; -- сиёсат йўқ: тўғридан-тўғри ўқиб бўлмайди
+insert into public.daftar_admins (user_id) values ('50272120-3bf3-4061-bb16-0d8e8bdaf4d7') on conflict do nothing;
+
+create or replace function public.daftar_is_admin() returns boolean
+language sql stable security definer set search_path = public as $$
+  select exists (select 1 from public.daftar_admins where user_id = auth.uid())
+$$;
+
+-- Барча мижозлар рўйхати
+create or replace function public.daftar_admin_list()
+returns table (merchant_id uuid, phone text, shop text, paid_until date, note text, created_at timestamptz, last_sign_in_at timestamptz)
+language plpgsql stable security definer set search_path = public as $$
+begin
+  if not public.daftar_is_admin() then raise exception 'not_admin'; end if;
+  return query
+    select s.merchant_id, s.phone, s.shop, s.paid_until, s.note, s.created_at, u.last_sign_in_at
+    from public.subscriptions s left join auth.users u on u.id = s.merchant_id
+    order by s.paid_until, s.created_at;
+end $$;
+
+-- Муддатни N ойга узайтириш (тугаган бўлса бугундан, тугамаган бўлса тугаш кунидан)
+create or replace function public.daftar_admin_extend(p_merchant uuid, p_months int, p_note text default null) returns date
+language plpgsql security definer set search_path = public as $$
+declare d date;
+begin
+  if not public.daftar_is_admin() then raise exception 'not_admin'; end if;
+  if p_months is null or p_months < 1 or p_months > 60 then raise exception 'bad_months'; end if;
+  update public.subscriptions
+     set paid_until = (greatest(paid_until, public.daftar_today()) + make_interval(months => p_months))::date,
+         note = coalesce(p_note, note)
+   where merchant_id = p_merchant
+  returning paid_until into d;
+  return d;
+end $$;
+
+-- Тугаш кунини аниқ қўйиш (кечаги кун = блоклаш)
+create or replace function public.daftar_admin_set_date(p_merchant uuid, p_date date, p_note text default null) returns date
+language plpgsql security definer set search_path = public as $$
+declare d date;
+begin
+  if not public.daftar_is_admin() then raise exception 'not_admin'; end if;
+  update public.subscriptions set paid_until = p_date, note = coalesce(p_note, note)
+   where merchant_id = p_merchant returning paid_until into d;
+  return d;
+end $$;
+
+-- Дўкон номини ўзгартириш
+create or replace function public.daftar_admin_set_shop(p_merchant uuid, p_shop text) returns void
+language plpgsql security definer set search_path = public as $$
+begin
+  if not public.daftar_is_admin() then raise exception 'not_admin'; end if;
+  update public.subscriptions set shop = nullif(trim(p_shop), '') where merchant_id = p_merchant;
+end $$;
+
+-- Янги мижоз очиш: телефон + парол. Синов муддати p_days кун.
+create or replace function public.daftar_admin_create(p_phone text, p_password text, p_shop text default null, p_days int default 7) returns uuid
+language plpgsql security definer set search_path = public, extensions as $$
+declare
+  uid uuid := gen_random_uuid();
+  ph text := regexp_replace(coalesce(p_phone, ''), '\D', '', 'g');
+  em text;
+begin
+  if not public.daftar_is_admin() then raise exception 'not_admin'; end if;
+  if length(ph) = 9 then ph := '998' || ph; end if;
+  if length(ph) <> 12 then raise exception 'bad_phone'; end if;
+  if length(coalesce(p_password, '')) < 6 then raise exception 'short_password'; end if;
+  em := ph || '@users.bozordaftari.app';
+  if exists (select 1 from auth.users where lower(email) = em) then raise exception 'phone_exists'; end if;
+
+  insert into auth.users (instance_id, id, aud, role, email, encrypted_password, email_confirmed_at,
+    raw_app_meta_data, raw_user_meta_data, created_at, updated_at,
+    confirmation_token, recovery_token, email_change, email_change_token_new, email_change_token_current,
+    phone_change, phone_change_token, reauthentication_token)
+  values ('00000000-0000-0000-0000-000000000000', uid, 'authenticated', 'authenticated', em,
+    extensions.crypt(p_password, extensions.gen_salt('bf')), now(),
+    '{"provider":"email","providers":["email"]}'::jsonb,
+    jsonb_build_object('phone', ph, 'shop', nullif(trim(coalesce(p_shop, '')), '')),
+    now(), now(), '', '', '', '', '', '', '', '');
+
+  insert into auth.identities (id, user_id, provider_id, identity_data, provider, last_sign_in_at, created_at, updated_at)
+  values (gen_random_uuid(), uid, uid::text,
+    jsonb_build_object('sub', uid::text, 'email', em, 'email_verified', true, 'phone_verified', false),
+    'email', now(), now(), now());
+
+  -- обуна ёзуви триггер орқали очилади; муддат ва номни аниқ қўямиз
+  insert into public.subscriptions (merchant_id, phone, shop, paid_until)
+  values (uid, ph, nullif(trim(coalesce(p_shop, '')), ''), public.daftar_today() + greatest(coalesce(p_days, 7), 0))
+  on conflict (merchant_id) do update set phone = excluded.phone, shop = excluded.shop, paid_until = excluded.paid_until;
+  return uid;
+end $$;
+
+-- Мижоз паролини алмаштириш
+create or replace function public.daftar_admin_password(p_merchant uuid, p_password text) returns void
+language plpgsql security definer set search_path = public, extensions as $$
+begin
+  if not public.daftar_is_admin() then raise exception 'not_admin'; end if;
+  if length(coalesce(p_password, '')) < 6 then raise exception 'short_password'; end if;
+  update auth.users set encrypted_password = extensions.crypt(p_password, extensions.gen_salt('bf')), updated_at = now()
+   where id = p_merchant;
+end $$;
+
+revoke all on function public.daftar_is_admin() from public, anon;
+revoke all on function public.daftar_admin_list() from public, anon;
+revoke all on function public.daftar_admin_extend(uuid, int, text) from public, anon;
+revoke all on function public.daftar_admin_set_date(uuid, date, text) from public, anon;
+revoke all on function public.daftar_admin_set_shop(uuid, text) from public, anon;
+revoke all on function public.daftar_admin_create(text, text, text, int) from public, anon;
+revoke all on function public.daftar_admin_password(uuid, text) from public, anon;
+grant execute on function public.daftar_is_admin() to authenticated;
+grant execute on function public.daftar_admin_list() to authenticated;
+grant execute on function public.daftar_admin_extend(uuid, int, text) to authenticated;
+grant execute on function public.daftar_admin_set_date(uuid, date, text) to authenticated;
+grant execute on function public.daftar_admin_set_shop(uuid, text) to authenticated;
+grant execute on function public.daftar_admin_create(text, text, text, int) to authenticated;
+grant execute on function public.daftar_admin_password(uuid, text) to authenticated;

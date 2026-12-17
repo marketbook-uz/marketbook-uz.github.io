@@ -1,0 +1,95 @@
+<!DOCTYPE html>
+<html lang="uz-Cyrl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Админ · Бозор дафтари</title>
+<meta name="robots" content="noindex,nofollow">
+<meta name="theme-color" content="#111111">
+<link rel="icon" href="icons/icon-192.png">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Админ">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Roboto:wght@400;500;600&family=Roboto+Condensed:wght@700;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="style.css">
+<style>
+  header.adm{background:var(--ink);color:var(--bg)}
+  .stats{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;padding:14px 16px 20px}
+  .stats div{background:rgba(127,127,127,.18);border-radius:12px;padding:8px 6px;text-align:center}
+  .stats b{display:block;font:800 26px "Roboto Condensed",sans-serif}
+  .stats span{font-size:12px;opacity:.85}
+  .st{display:inline-block;font-size:12px;font-weight:700;border-radius:99px;padding:2px 9px;white-space:nowrap}
+  .st.ok{background:color-mix(in srgb,var(--ok) 18%,transparent);color:var(--ok)}
+  .st.tr{background:color-mix(in srgb,#d99a00 22%,transparent);color:light-dark(#8a6200,#f0c14b)}
+  .st.end{background:color-mix(in srgb,var(--acc) 18%,transparent);color:var(--acc)}
+  .row .who b{display:block;font-size:17px}.row .who .s{font-size:13px;color:var(--mut)}
+  .row .rt{text-align:right;font-size:13px;color:var(--mut)}
+  .ext{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin:8px 0 14px}
+  .ext button{min-height:64px;display:flex;flex-direction:column;align-items:center;justify-content:center;line-height:1.2}
+  .ext button small{font-weight:500;font-size:12px;opacity:.85}
+  .kv{background:var(--card);border-radius:12px;padding:12px 14px;margin:6px 0 12px;font-size:15px;white-space:pre-wrap;word-break:break-word}
+  .sheet h3{font-size:15px;margin:14px 0 6px;color:var(--mut);font-weight:600}
+  .ttlrow{display:flex;justify-content:space-between;align-items:center;gap:10px;padding-top:18px}
+  .ttlrow h1{font-size:26px}
+  .ttlrow a,.ttlrow button{color:inherit;background:rgba(127,127,127,.22);border:0;border-radius:10px;padding:0 12px;min-height:40px;font-size:14px;display:inline-flex;align-items:center;text-decoration:none}
+  .filt{display:flex;gap:6px;overflow-x:auto;margin-bottom:10px}
+  .filt button{min-height:38px;padding:6px 12px;font-size:14px;white-space:nowrap}
+  .filt button.on{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+  #ov[hidden],#auth[hidden],#adm[hidden],#deny[hidden]{display:none}
+</style>
+</head>
+<body>
+
+<section id="auth" hidden>
+  <div class="abox">
+    <h1>Админ</h1>
+    <p class="lead">Фақат дастур эгаси учун.</p>
+    <form id="aForm" novalidate>
+      <label class="f"><span>Телефон рақам</span><input id="aPhone" type="tel" inputmode="tel" autocomplete="username" placeholder="+998 90 123 45 67" required></label>
+      <label class="f"><span>Парол</span><input id="aPw" type="password" autocomplete="current-password" required></label>
+      <div class="aerr" id="aErr" role="alert"></div>
+      <button type="submit" class="acc" id="aGo">Кириш</button>
+    </form>
+  </div>
+</section>
+
+<section id="deny" hidden>
+  <div class="abox" style="margin:40px auto">
+    <h1>Рухсат йўқ</h1>
+    <p class="lead">Бу саҳифа фақат дастур эгаси учун.</p>
+    <button type="button" class="acc" id="denyOut">Чиқиш</button>
+  </div>
+</section>
+
+<div id="adm" hidden>
+<header class="adm">
+  <div class="wrap ttlrow"><h1>Админ панели</h1><span style="display:flex;gap:6px"><a href="./">Дафтар</a><button type="button" id="out">Чиқиш</button></span></div>
+  <div class="wrap stats">
+    <div><b id="nAll">0</b><span>Жами</span></div>
+    <div><b id="nOk">0</b><span>Тўлаган</span></div>
+    <div><b id="nTr">0</b><span>Синовда</span></div>
+    <div><b id="nEnd">0</b><span>Тугаган</span></div>
+  </div>
+</header>
+<main class="wrap">
+  <div class="bar"><input id="q" type="search" placeholder="Рақам ёки дўкон номи" aria-label="Қидириш"><button id="add" class="pri">+ Мижоз</button></div>
+  <div class="filt" id="filt">
+    <button data-f="all" class="on">Ҳаммаси</button>
+    <button data-f="soon">Тез тугайди</button>
+    <button data-f="tr">Синовда</button>
+    <button data-f="ok">Тўлаган</button>
+    <button data-f="end">Тугаган</button>
+  </div>
+  <ul id="list"><li class="empty">Юкланмоқда…</li></ul>
+</main>
+</div>
+
+<div id="ov" class="ov" hidden><div class="sheet" id="sh" role="dialog" aria-modal="true"></div></div>
+<div id="toast" class="toast" hidden></div>
+
+<script src="config.js"></script>
+<script src="vendor/supabase-2.120.0.js"></script>
+<script src="admin.js"></script>
+</body>
+</html>
