@@ -1,0 +1,91 @@
+<!DOCTYPE html>
+<html lang="uz-Cyrl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Бозор дафтари</title>
+<meta name="description" content="Савдогарлар учун қарз, заказ, тўлов ва дўкон дафтари.">
+<meta name="theme-color" content="#ff4a1c">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icons/icon-192.png">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Дафтар">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Roboto:wght@400;500;600&family=Roboto+Condensed:wght@700;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+<section id="auth" hidden>
+  <div class="abox">
+    <h1>Бозор дафтари</h1>
+    <p class="lead">Қарз, заказ, тўлов ва дўкон ҳисоби бир жойда.</p>
+    <div class="atabs" id="atabs" hidden><button type="button" data-am="in" class="on">Кириш</button><button type="button" data-am="up">Рўйхатдан ўтиш</button></div>
+    <form id="aForm" autocomplete="on">
+      <label class="f"><span>Телефон рақам</span><input id="aPhone" type="tel" inputmode="tel" autocomplete="username" placeholder="+998 90 123 45 67" required></label>
+      <label class="f"><span>Парол</span><input id="aPw" type="password" autocomplete="current-password" placeholder="Камида 6 белги" required></label>
+      <div id="suOnly" hidden>
+        <label class="f"><span>Паролни яна ёзинг</span><input id="aPw2" type="password" autocomplete="new-password"></label>
+        <label class="f"><span>Дўкон номи</span><input id="aShop" placeholder="Масалан: Гулноза калпачоклари"></label>
+      </div>
+      <div class="aerr" id="aErr" role="alert"></div>
+      <button class="acc" id="aGo" type="submit">Кириш</button>
+    </form>
+    <p class="lead" id="aHelp" style="margin:16px 0 0;font-size:14px">Логин ва паролни дастур эгасидан оласиз.<span id="aContact"></span></p>
+  </div>
+</section>
+
+<section id="lock" hidden>
+  <div class="abox">
+    <h1>Обуна муддати тугади</h1>
+    <p class="lead" id="lockMsg"></p>
+    <p>Маълумотларингиз ўчмайди, сақланиб турибди. Дафтарни давом эттириш учун дастур эгасига мурожаат қилинг.</p>
+    <p id="lockContact" style="font-weight:600"></p>
+    <div class="g2"><button type="button" id="lockOut">Чиқиш</button><button type="button" class="acc" id="lockRe">Қайта текшириш</button></div>
+  </div>
+</section>
+
+<div id="app" hidden>
+<header>
+  <div class="wrap top">
+    <div class="ttl"><h1 id="shopTitle">Бозор дафтари</h1></div>
+    <button id="gear" class="gear" type="button" aria-label="Созламалар"><svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M19.4 13a7.6 7.6 0 0 0 0-2l2.1-1.6-2-3.5-2.5 1a7.3 7.3 0 0 0-1.7-1L15 3.3h-4l-.4 2.6a7.3 7.3 0 0 0-1.7 1l-2.5-1-2 3.5L6.6 11a7.6 7.6 0 0 0 0 2l-2.1 1.6 2 3.5 2.5-1a7.3 7.3 0 0 0 1.7 1l.4 2.6h4l.4-2.6a7.3 7.3 0 0 0 1.7-1l2.5 1 2-3.5zM12 15.5A3.5 3.5 0 1 1 12 8.5a3.5 3.5 0 0 1 0 7z"/></svg><span>Созламалар</span></button>
+  </div>
+  <div class="wrap hero">
+    <div class="lbl">Мижозларнинг жами қарзи</div>
+    <div class="big" id="total">0<small>сўм</small></div>
+    <div id="meta">Маълумот юкланмоқда…</div>
+    <button id="endDay" class="eod" type="button">Кунни тугатиш</button>
+  </div>
+</header>
+<nav class="wrap" id="tabs">
+  <button data-v="clients" class="on">Мижозлар</button>
+  <button data-v="orders">Заказлар<span id="oc"></span></button>
+  <button data-v="shop">Дўкон</button>
+  <button data-v="need">Керакли<span id="nc"></span></button>
+</nav>
+<main class="wrap">
+  <div id="subWarn" class="note" hidden style="color:var(--acc);font-weight:600"></div>
+  <div id="warn" class="note" hidden></div>
+  <section id="v-clients">
+    <div class="bar"><input id="q" type="search" placeholder="Мижоз исмини қидиринг" aria-label="Қидириш"><button id="addC" class="pri">+ Мижоз</button></div>
+    <ul id="list"></ul>
+  </section>
+  <section id="v-orders" hidden><ul id="olist"></ul></section>
+  <section id="v-shop" hidden></section>
+  <section id="v-need" hidden></section>
+  <section id="v-settings" hidden></section>
+  <section id="v-client" hidden></section>
+</main>
+</div>
+
+<div class="ov" id="ov" hidden><form class="sheet" id="frm" autocomplete="off"></form></div>
+<div class="toast" id="toast" hidden><span id="tmsg"></span><button id="tundo" type="button">Қайтариш</button></div>
+
+<script src="config.js"></script>
+<script src="vendor/supabase-2.120.0.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
