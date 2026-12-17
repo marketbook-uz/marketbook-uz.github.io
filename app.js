@@ -79,14 +79,14 @@ function showLock() {
   if (chan) { sb.removeChannel(chan); chan = null; }
   closeForm(); $('app').hidden = true; $('auth').hidden = true; $('lock').hidden = false;
   txt('lockMsg', paidUntil ? `Обунангиз ${dstr(paidUntil)} куни тугаган.` : 'Сизда ҳали обуна йўқ.');
-  $('lockContact').textContent = CFG.contact || '';
+  txt('lockContact', CFG.contact || '');
   put('lockPlans', plansHtml());
 }
 let isAdmin = false, myApp = 'qarz';
 function showBlank() {
   if (chan) { sb.removeChannel(chan); chan = null; }
   closeForm(); $('app').hidden = true; $('auth').hidden = true; $('lock').hidden = true; $('blank').hidden = false;
-  $('blankContact').textContent = CFG.contact || '';
+  txt('blankContact', CFG.contact || '');
 }
 function plansHtml() {
   const pl = CFG.plans || [];
@@ -710,7 +710,7 @@ $('lockRe').onclick = async () => { const u0 = me; me = null; try { const { data
 
 /* ---------- ишга тушириш ---------- */
 if (CFG.allowSignup) $('atabs').hidden = false, $('aHelp').hidden = true;
-if (CFG.contact) $('aContact').textContent = ' ' + CFG.contact;
+if (CFG.contact) txt('aContact', ' ' + CFG.contact);
 translateStatic(document.body);
 let dayNow = today(), lastSync = Date.now();
 setInterval(() => { if (today() !== dayNow) { dayNow = today(); render(); if (me) checkSub().then(ok => { if (!ok) showLock(); else render(); }).catch(() => {}); } }, 20000);
