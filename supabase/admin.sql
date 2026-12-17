@@ -12,18 +12,6 @@ language sql stable security definer set search_path = public as $$
   select exists (select 1 from public.daftar_admins where user_id = auth.uid())
 $$;
 
--- Барча мижозлар рўйхати
-create or replace function public.daftar_admin_list()
-returns table (merchant_id uuid, phone text, shop text, paid_until date, note text, created_at timestamptz, last_sign_in_at timestamptz)
-language plpgsql stable security definer set search_path = public as $$
-begin
-  if not public.daftar_is_admin() then raise exception 'not_admin'; end if;
-  return query
-    select s.merchant_id, s.phone, s.shop, s.paid_until, s.note, s.created_at, u.last_sign_in_at
-    from public.subscriptions s left join auth.users u on u.id = s.merchant_id
-    order by s.paid_until, s.created_at;
-end $$;
-
 -- Муддатни N ойга узайтириш (тугаган бўлса бугундан, тугамаган бўлса тугаш кунидан)
 create or replace function public.daftar_admin_extend(p_merchant uuid, p_months int, p_note text default null) returns date
 language plpgsql security definer set search_path = public as $$
@@ -117,16 +105,59 @@ begin
 end $$;
 
 revoke all on function public.daftar_is_admin() from public, anon;
-revoke all on function public.daftar_admin_list() from public, anon;
 revoke all on function public.daftar_admin_extend(uuid, int, text) from public, anon;
 revoke all on function public.daftar_admin_set_date(uuid, date, text) from public, anon;
 revoke all on function public.daftar_admin_set_shop(uuid, text) from public, anon;
 revoke all on function public.daftar_admin_create(text, text, text, int, text) from public, anon;
 revoke all on function public.daftar_admin_password(uuid, text) from public, anon;
 grant execute on function public.daftar_is_admin() to authenticated;
-grant execute on function public.daftar_admin_list() to authenticated;
 grant execute on function public.daftar_admin_extend(uuid, int, text) to authenticated;
 grant execute on function public.daftar_admin_set_date(uuid, date, text) to authenticated;
 grant execute on function public.daftar_admin_set_shop(uuid, text) to authenticated;
 grant execute on function public.daftar_admin_create(text, text, text, int, text) to authenticated;
 grant execute on function public.daftar_admin_password(uuid, text) to authenticated;
+
+-- Ҳар бир мижознинг ўз иловаси: app бўш бўлса, ҳисоб очилган, лекин илова ҳали тайёр эмас
+alter table public.subscriptions add column if not exists app text;
+update public.subscriptions set app = 'qarz' where merchant_id = '50272120-3bf3-4061-bb16-0d8e8bdaf4d7' and app is null;
+-- Янги иловалар ўз турдаги ёзувларини сақлай олиши учун
+alter table public.records drop constraint if exists records_kind_check;
+alter table public.records add constraint records_kind_check check (kind ~ '^[a-z0-9_]{1,40}$');
+
+drop function if exists public.daftar_admin_list();
+create or replace function public.daftar_admin_list()
+returns table (merchant_id uuid, phone text, shop text, paid_until date, note text, app text, created_at timestamptz, last_sign_in_at timestamptz)
+language plpgsql stable security definer set search_path = public as $$
+begin
+  if not public.daftar_is_admin() then raise exception 'not_admin'; end if;
+  return query
+    select s.merchant_id, s.phone, s.shop, s.paid_until, s.note, s.app, s.created_at, u.last_sign_in_at
+    from public.subscriptions s left join auth.users u on u.id = s.merchant_id
+    order by s.paid_until, s.created_at;
+end $$;
+
+create or replace function public.daftar_admin_set_app(p_merchant uuid, p_app text) returns void
+language plpgsql security definer set search_path = public as $$
+begin
+  if not public.daftar_is_admin() then raise exception 'not_admin'; end if;
+  if p_app is not null and p_app !~ '^[a-z0-9_-]{1,40}$' then raise exception 'bad_app'; end if;
+  update public.subscriptions set app = nullif(p_app, '') where merchant_id = p_merchant;
+end $$;
+
+-- Ҳисобни бутунлай ўчириш (ёзувлари ҳам ўчади). Ўзингизни ўчира олмайсиз.
+create or replace function public.daftar_admin_delete(p_merchant uuid) returns void
+language plpgsql security definer set search_path = public as $$
+begin
+  if not public.daftar_is_admin() then raise exception 'not_admin'; end if;
+  if p_merchant = auth.uid() or exists (select 1 from public.daftar_admins where user_id = p_merchant) then raise exception 'cannot_delete_admin'; end if;
+  delete from public.records where merchant_id = p_merchant;
+  delete from public.subscriptions where merchant_id = p_merchant;
+  delete from auth.users where id = p_merchant;
+end $$;
+
+revoke all on function public.daftar_admin_list() from public, anon;
+revoke all on function public.daftar_admin_set_app(uuid, text) from public, anon;
+revoke all on function public.daftar_admin_delete(uuid) from public, anon;
+grant execute on function public.daftar_admin_list() to authenticated;
+grant execute on function public.daftar_admin_set_app(uuid, text) to authenticated;
+grant execute on function public.daftar_admin_delete(uuid) to authenticated;

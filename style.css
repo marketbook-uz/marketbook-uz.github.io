@@ -105,7 +105,9 @@ h3{font-size:15px;color:var(--mut);font-weight:600;margin:18px 0 4px}
 .top h1{font-size:26px}
 .gear{background:rgba(255,255,255,.18);border:0;color:#fff;min-height:44px;min-width:44px;padding:0 12px;border-radius:12px;display:inline-flex;align-items:center;gap:6px;font-size:15px}
 #auth{min-height:100vh;background:var(--acc);display:flex;align-items:center;justify-content:center;padding:24px 16px}
-#auth[hidden],#app[hidden],#lock[hidden]{display:none}
+#auth[hidden],#app[hidden],#lock[hidden],#blank[hidden]{display:none}
+#blank{min-height:100vh;background:var(--ink);display:flex;align-items:center;justify-content:center;padding:24px 16px}
+#blank .abox h1{font-size:34px}
 #lock{min-height:100vh;background:var(--ink);display:flex;align-items:center;justify-content:center;padding:24px 16px}
 #lock .abox h1{font-size:34px}
 .abox{background:var(--bg);color:var(--ink);width:100%;max-width:420px;border-radius:20px;padding:24px 20px}

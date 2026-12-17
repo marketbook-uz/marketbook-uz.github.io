@@ -11,12 +11,15 @@ const daysLeft = s => s ? Math.round((new Date(s) - new Date(tashToday())) / 864
 const phoneFmt = d => { d = String(d || ''); return d.length === 12 ? `+${d.slice(0, 3)} ${d.slice(3, 5)} ${d.slice(5, 8)} ${d.slice(8, 10)} ${d.slice(10)}` : (d ? '+' + d : ''); };
 const status = m => { const d = daysLeft(m.paid_until); return d < 0 ? 'end' : 'ok'; };
 const ST = { ok: 'Faol', end: 'Tugagan' };
+const APPS = CFG.apps || [];
+const appName = a => !a ? 'Tayyor emas' : (APPS.find(x => x.id === a)?.name || a);
 const genPw = () => { const a = '23456789'; let s = ''; const r = crypto.getRandomValues(new Uint32Array(6)); for (const x of r) s += a[x % a.length]; return s; };
 const errMsg = e => {
   const m = String(e?.message || e || '');
   if (/phone_exists/.test(m)) return 'Bu raqamga allaqachon hisob ochilgan';
   if (/bad_phone/.test(m)) return 'Telefon raqam notoʻgʻri (9 ta raqam yozing)';
   if (/short_password/.test(m)) return 'Parol kamida 6 belgi boʻlsin';
+  if (/cannot_delete_admin/.test(m)) return 'Admin hisobini oʻchirib boʻlmaydi';
   if (/not_admin/.test(m)) return 'Ruxsat yoʻq';
   if (/function .* does not exist|Could not find the function/i.test(m)) return 'Admin funksiyalari hali oʻrnatilmagan (admin.sql)';
   if (/Failed to fetch|NetworkError|Load failed/i.test(m)) return 'Internet yoʻq. Qayta urinib koʻring';
@@ -45,7 +48,7 @@ function render() {
   list.sort((a, b) => String(a.paid_until).localeCompare(String(b.paid_until)));
   $('list').innerHTML = list.length ? list.map(m => {
     const s = status(m), d = daysLeft(m.paid_until), mine = m.merchant_id === me.id;
-    return `<li class="row" data-m="${esc(m.merchant_id)}"><div class="who"><b>${esc(m.shop || 'Nomsiz')}${mine ? ' (siz)' : ''}</b><span class="s">${esc(phoneFmt(m.phone))}</span></div>
+    return `<li class="row" data-m="${esc(m.merchant_id)}"><div class="who"><b>${esc(m.shop || 'Nomsiz')}${mine ? ' (siz)' : ''}</b><span class="s">${esc(phoneFmt(m.phone))}</span><span class="s" style="display:block">Ilova: ${m.app ? esc(appName(m.app)) : '<b style="color:var(--acc)">tayyor emas</b>'}</span></div>
       <div class="rt"><span class="st ${s}">${ST[s]}</span><div>${dstr(m.paid_until)}</div><div>${d >= 0 ? d + ' kun qoldi' : -d + ' kun oldin tugagan'}</div></div></li>`;
   }).join('') : `<li class="empty">${rows.length ? 'Topilmadi' : 'Hali hisob yoʻq. «+ Hisob ochish» ni bosing'}</li>`;
 }
@@ -82,7 +85,7 @@ function addForm() {
     const m = rows.find(r => r.merchant_id === data);
     const txt = loginText(m ? m.phone : phone.replace(/\D/g, ''), pw);
     openSheet(`<h2>Hisob ochildi ✓</h2>
-      <p style="margin:0 0 4px;color:var(--mut)">Shu matnni mijozga Telegram orqali yuboring:</p>
+      <p style="margin:0 0 4px;color:var(--mut)">Matnni nusxalab saqlab qoʻying. Mijozning ilovasi tayyor boʻlib, uni ulaganingizdan keyin Telegram orqali yuboring. (Parol esdan chiqsa: mijozni bosib «Yangi parol».)</p>
       <div class="kv">${esc(txt)}</div>
       <button type="button" class="acc" style="width:100%;margin-bottom:8px" id="cpNew">Nusxalash</button>
       <button type="button" style="width:100%" data-close>Yopish</button>`);
@@ -101,13 +104,31 @@ Muddat: <b>${dstr(m.paid_until)}</b> gacha (${d >= 0 ? d + ' kun qoldi' : 'tugag
 Ochilgan: ${dstr(m.created_at)}${m.last_sign_in_at ? '\nOxirgi kirish: ' + dstr(m.last_sign_in_at) : ''}${m.note ? '\nIzoh: ' + esc(m.note) : ''}</div>
     <h3>Toʻlov qildi — muddatni uzaytirish</h3>
     <div class="ext">${months.map((n, i) => `<button type="button" class="${i === 2 ? 'acc' : ''}" data-ext="${n}">+${n === 12 ? '1 yil' : n + ' oy'}<small>${esc(pl[i]?.price || '')}</small></button>`).join('')}</div>
+    <h3>Ilova</h3>
+    <div class="bar"><select id="sApp"><option value="">Tayyor emas (boʻsh ekran)</option>${APPS.map(a => `<option value="${esc(a.id)}"${a.id === m.app ? ' selected' : ''}>${esc(a.name)}</option>`).join('')}</select><button type="button" class="pri" id="sAppGo">Ulash</button></div>
     <h3>Sanani oʻzi tanlash</h3>
     <div class="bar"><input id="sDate" type="date" value="${esc(m.paid_until || tashToday())}"><button type="button" class="pri" id="sSet">Qoʻyish</button></div>
     <h3>Doʻkon nomi</h3>
     <div class="bar"><input id="sShop" value="${esc(m.shop || '')}"><button type="button" class="pri" id="sShopGo">Saqlash</button></div>
     <h3>Boshqa</h3>
     <div class="g2" style="margin-bottom:10px"><button type="button" id="sPw">Yangi parol</button><button type="button" id="sBlock" style="color:var(--acc)">Bloklash</button></div>
+    <button type="button" style="width:100%;margin-bottom:10px;color:var(--acc);border-color:var(--acc)" id="sDel">Hisobni oʻchirish</button>
     <button type="button" style="width:100%" data-close>Yopish</button>`);
+
+  $('sAppGo').onclick = async () => {
+    const v = $('sApp').value || null;
+    const { error } = await sb.rpc('daftar_admin_set_app', { p_merchant: id, p_app: v });
+    if (error) return toast(errMsg(error));
+    toast(v ? 'Ilova ulandi: ' + appName(v) : 'Ilova uzildi'); await load(); merchantSheet(id);
+  };
+  $('sDel').onclick = async () => {
+    if (id === me.id) return toast('Oʻzingizni oʻchira olmaysiz');
+    if (!confirm(`${m.shop || phoneFmt(m.phone)} hisobi BUTUNLAY oʻchirilsinmi? Barcha yozuvlari ham oʻchadi, qaytarib boʻlmaydi.`)) return;
+    if (!confirm('Rostdan ham oʻchirilsinmi?')) return;
+    const { error } = await sb.rpc('daftar_admin_delete', { p_merchant: id });
+    if (error) return toast(errMsg(error));
+    toast('Hisob oʻchirildi'); closeSheet(); await load();
+  };
 
   $('sh').querySelectorAll('[data-ext]').forEach(b => b.onclick = async () => {
     const n = +b.dataset.ext, label = n === 12 ? '1 yillik' : n + ' oylik';

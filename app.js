@@ -68,9 +68,11 @@ let sb = null, me = null, chan = null, paidUntil = null;
 
 const daysLeft = () => paidUntil ? Math.round((Date.parse(paidUntil) - Date.parse(today())) / 864e5) : -1;
 async function checkSub() {
-  const { data, error } = await sb.from('subscriptions').select('paid_until').eq('merchant_id', me.id).maybeSingle();
+  const { data, error } = await sb.from('subscriptions').select('*').eq('merchant_id', me.id).maybeSingle();
   if (error) throw error;
   paidUntil = data?.paid_until || null;
+  // app: бўш (null) = илова ҳали тайёр эмас; 'qarz' = шу дафтар; бошқа ном = apps/<ном>/ иловаси
+  myApp = data && 'app' in data ? data.app : 'qarz';
   return daysLeft() >= 0;
 }
 function showLock() {
@@ -80,7 +82,12 @@ function showLock() {
   $('lockContact').textContent = CFG.contact || '';
   put('lockPlans', plansHtml());
 }
-let isAdmin = false;
+let isAdmin = false, myApp = 'qarz';
+function showBlank() {
+  if (chan) { sb.removeChannel(chan); chan = null; }
+  closeForm(); $('app').hidden = true; $('auth').hidden = true; $('lock').hidden = true; $('blank').hidden = false;
+  $('blankContact').textContent = CFG.contact || '';
+}
 function plansHtml() {
   const pl = CFG.plans || [];
   if (!pl.length) return '';
@@ -680,8 +687,11 @@ async function startApp(user) {
   if (sc && (sc === 'lat') !== LAT) { try { localStorage.setItem('daftar-script', sc); } catch (e) {} return location.reload(); }
   $('auth').hidden = true; $('lock').hidden = true;
   setShopName(); view = 'clients'; loaded = false;
+  $('blank').hidden = true;
   try { if (!(await checkSub())) return showLock(); }
   catch (e) { $('auth').hidden = false; txt('aErr', 'Уланиб бўлмади: ' + u(e.message || e) + '. Интернетни текширинг.'); me = null; return; }
+  if (!myApp) return showBlank();
+  if (myApp !== 'qarz') { location.replace('apps/' + encodeURIComponent(myApp) + '/'); return; }
   $('app').hidden = false; render();
   try { sb.rpc('daftar_is_admin').then(({ data }) => { isAdmin = data === true; if (view === 'settings') render(); }, () => {}); } catch (e) {}
   try { await loadAll(); render(); listen(); }
@@ -690,10 +700,12 @@ async function startApp(user) {
 function stopApp() {
   if (chan) { sb.removeChannel(chan); chan = null; }
   me = null; clients = {}; txs = {}; stock = {}; needs = {}; products = {}; loaded = false;
-  closeForm(); $('app').hidden = true; $('lock').hidden = true; $('auth').hidden = false; setAuthMode('in'); paidUntil = null;
+  closeForm(); $('app').hidden = true; $('lock').hidden = true; $('blank').hidden = true; $('auth').hidden = false; setAuthMode('in'); paidUntil = null;
 }
 
 $('lockOut').onclick = () => sb.auth.signOut();
+$('blankOut').onclick = () => sb.auth.signOut();
+$('blankRe').onclick = () => $('lockRe').click();
 $('lockRe').onclick = async () => { const u0 = me; me = null; try { const { data } = await sb.auth.getUser(); await startApp(data?.user || u0); } catch (e) { await startApp(u0); } };
 
 /* ---------- ишга тушириш ---------- */
