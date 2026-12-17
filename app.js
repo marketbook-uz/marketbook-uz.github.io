@@ -1,4 +1,4 @@
-/* Бозор дафтари: савдогарлар учун қарз, заказ ва дўкон дафтари */
+/* MarketBook: савдогарлар учун қарз, заказ ва дўкон дафтари */
 {
 const $ = i => document.getElementById(i);
 const CFG = window.DAFTAR_CONFIG || {};
@@ -679,7 +679,7 @@ $('aForm').addEventListener('submit', async e => {
   finally { $('aGo').disabled = false; }
 });
 
-function setShopName() { $('shopTitle').textContent = me?.user_metadata?.shop || T('Бозор дафтари'); }
+function setShopName() { $('shopTitle').textContent = me?.user_metadata?.shop || 'MarketBook'; }
 async function startApp(user) {
   if (me && me.id === user.id) { me = user; setShopName(); return; }
   me = user;

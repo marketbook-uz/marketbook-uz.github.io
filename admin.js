@@ -1,4 +1,4 @@
-/* Bozor daftari: admin paneli (faqat dastur egasi uchun) */
+/* MarketBook: admin paneli (faqat dastur egasi uchun) */
 {
 const $ = i => document.getElementById(i);
 const CFG = window.DAFTAR_CONFIG || {};
@@ -57,7 +57,7 @@ function render() {
 function openSheet(html) { $('sh').innerHTML = html; $('ov').hidden = false; }
 function closeSheet() { $('ov').hidden = true; $('sh').innerHTML = ''; }
 $('ov').addEventListener('click', e => { if (e.target.id === 'ov' || e.target.closest('[data-close]')) closeSheet(); });
-const loginText = (phone, pw) => `Bozor daftari\nSayt: ${SITE}\nLogin (telefon): ${phoneFmt(phone)}\nParol: ${pw}\n\nSaytni Safari da oching, kirish uchun shu raqam va parolni yozing. «Поделиться» → «На экран Домой» orqali telefonga oʻrnatib oling.`;
+const loginText = (phone, pw) => `MarketBook\nSayt: ${SITE}\nLogin (telefon): ${phoneFmt(phone)}\nParol: ${pw}\n\nSaytni Safari da oching, kirish uchun shu raqam va parolni yozing. «Поделиться» → «На экран Домой» orqali telefonga oʻrnatib oling.`;
 
 function addForm() {
   openSheet(`<h2>Yangi hisob</h2>

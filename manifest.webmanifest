@@ -1,6 +1,6 @@
 {
-  "name": "Бозор дафтари",
-  "short_name": "Дафтар",
+  "name": "MarketBook",
+  "short_name": "MarketBook",
   "description": "Савдогарлар учун қарз, заказ ва дўкон дафтари",
   "start_url": "./",
   "scope": "./",
