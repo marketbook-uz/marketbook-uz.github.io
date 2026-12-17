@@ -1,15 +1,15 @@
 <!DOCTYPE html>
-<html lang="uz-Cyrl">
+<html lang="uz-Latn">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<title>Админ · Бозор дафтари</title>
+<title>Admin · Bozor daftari</title>
 <meta name="robots" content="noindex,nofollow">
 <meta name="theme-color" content="#111111">
 <link rel="icon" href="icons/icon-192.png">
 <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
 <meta name="apple-mobile-web-app-capable" content="yes">
-<meta name="apple-mobile-web-app-title" content="Админ">
+<meta name="apple-mobile-web-app-title" content="Admin">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Roboto:wght@400;500;600&family=Roboto+Condensed:wght@700;800&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="style.css">
@@ -43,45 +43,45 @@
 
 <section id="auth" hidden>
   <div class="abox">
-    <h1>Админ</h1>
-    <p class="lead">Фақат дастур эгаси учун.</p>
+    <h1>Admin</h1>
+    <p class="lead">Faqat dastur egasi uchun.</p>
     <form id="aForm" novalidate>
-      <label class="f"><span>Телефон рақам</span><input id="aPhone" type="tel" inputmode="tel" autocomplete="username" placeholder="+998 90 123 45 67" required></label>
-      <label class="f"><span>Парол</span><input id="aPw" type="password" autocomplete="current-password" required></label>
+      <label class="f"><span>Telefon raqam</span><input id="aPhone" type="tel" inputmode="tel" autocomplete="username" placeholder="+998 90 123 45 67" required></label>
+      <label class="f"><span>Parol</span><input id="aPw" type="password" autocomplete="current-password" required></label>
       <div class="aerr" id="aErr" role="alert"></div>
-      <button type="submit" class="acc" id="aGo">Кириш</button>
+      <button type="submit" class="acc" id="aGo">Kirish</button>
     </form>
   </div>
 </section>
 
 <section id="deny" hidden>
   <div class="abox" style="margin:40px auto">
-    <h1>Рухсат йўқ</h1>
-    <p class="lead">Бу саҳифа фақат дастур эгаси учун.</p>
-    <button type="button" class="acc" id="denyOut">Чиқиш</button>
+    <h1>Ruxsat yoʻq</h1>
+    <p class="lead">Bu sahifa faqat dastur egasi uchun.</p>
+    <button type="button" class="acc" id="denyOut">Chiqish</button>
   </div>
 </section>
 
 <div id="adm" hidden>
 <header class="adm">
-  <div class="wrap ttlrow"><h1>Админ панели</h1><span style="display:flex;gap:6px"><a href="./">Дафтар</a><button type="button" id="out">Чиқиш</button></span></div>
+  <div class="wrap ttlrow"><h1>Admin paneli</h1><span style="display:flex;gap:6px"><a href="./">Daftar</a><button type="button" id="out">Chiqish</button></span></div>
   <div class="wrap stats">
-    <div><b id="nAll">0</b><span>Жами</span></div>
-    <div><b id="nOk">0</b><span>Тўлаган</span></div>
-    <div><b id="nTr">0</b><span>Синовда</span></div>
-    <div><b id="nEnd">0</b><span>Тугаган</span></div>
+    <div><b id="nAll">0</b><span>Jami</span></div>
+    <div><b id="nOk">0</b><span>Toʻlagan</span></div>
+    <div><b id="nTr">0</b><span>Sinovda</span></div>
+    <div><b id="nEnd">0</b><span>Tugagan</span></div>
   </div>
 </header>
 <main class="wrap">
-  <div class="bar"><input id="q" type="search" placeholder="Рақам ёки дўкон номи" aria-label="Қидириш"><button id="add" class="pri">+ Мижоз</button></div>
+  <div class="bar"><input id="q" type="search" placeholder="Raqam yoki doʻkon nomi" aria-label="Qidirish"><button id="add" class="pri">+ Mijoz</button></div>
   <div class="filt" id="filt">
-    <button data-f="all" class="on">Ҳаммаси</button>
-    <button data-f="soon">Тез тугайди</button>
-    <button data-f="tr">Синовда</button>
-    <button data-f="ok">Тўлаган</button>
-    <button data-f="end">Тугаган</button>
+    <button data-f="all" class="on">Hammasi</button>
+    <button data-f="soon">Tez tugaydi</button>
+    <button data-f="tr">Sinovda</button>
+    <button data-f="ok">Toʻlagan</button>
+    <button data-f="end">Tugagan</button>
   </div>
-  <ul id="list"><li class="empty">Юкланмоқда…</li></ul>
+  <ul id="list"><li class="empty">Yuklanmoqda…</li></ul>
 </main>
 </div>
 
