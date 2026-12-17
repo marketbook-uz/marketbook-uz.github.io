@@ -26,12 +26,12 @@ language sql stable security definer set search_path = public as $$
   select exists (select 1 from public.subscriptions s where s.merchant_id = auth.uid() and s.paid_until >= public.daftar_today())
 $$;
 
--- Янги савдогар қўшилганда 7 кунлик синов муддати билан обуна ёзилади
+-- Янги савдогар қўшилганда обуна ёзилади: бепул синов йўқ, эга муддатни тўловдан кейин қўяди
 create or replace function public.daftar_new_user() returns trigger
 language plpgsql security definer set search_path = public as $$
 begin
   insert into public.subscriptions (merchant_id, phone, shop, paid_until)
-  values (new.id, split_part(new.email, '@', 1), new.raw_user_meta_data->>'shop', public.daftar_today() + 7)
+  values (new.id, split_part(new.email, '@', 1), new.raw_user_meta_data->>'shop', public.daftar_today() - 1)
   on conflict (merchant_id) do nothing;
   return new;
 end $$;
@@ -40,7 +40,7 @@ create trigger daftar_on_new_user after insert on auth.users for each row execut
 
 -- Олдин қўшилган фойдаланувчилар учун ҳам обуна қатори (7 кун)
 insert into public.subscriptions (merchant_id, phone, shop, paid_until)
-select u.id, split_part(u.email, '@', 1), u.raw_user_meta_data->>'shop', public.daftar_today() + 7
+select u.id, split_part(u.email, '@', 1), u.raw_user_meta_data->>'shop', public.daftar_today() - 1
 from auth.users u on conflict (merchant_id) do nothing;
 
 -- 2. Дафтар ёзувлари

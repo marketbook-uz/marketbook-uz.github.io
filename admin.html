@@ -12,7 +12,7 @@
 <meta name="apple-mobile-web-app-title" content="Admin">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Roboto:wght@400;500;600&family=Roboto+Condensed:wght@700;800&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="style.css?v=5">
+<link rel="stylesheet" href="style.css?v=6">
 <style>
   header.adm{background:var(--ink);color:var(--bg)}
   .stats{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;padding:14px 16px 20px}
@@ -67,18 +67,17 @@
   <div class="wrap ttlrow"><h1>Admin paneli</h1><span style="display:flex;gap:6px"><a href="./">Daftar</a><button type="button" id="out">Chiqish</button></span></div>
   <div class="wrap stats">
     <div><b id="nAll">0</b><span>Jami</span></div>
-    <div><b id="nOk">0</b><span>Toʻlagan</span></div>
-    <div><b id="nTr">0</b><span>Sinovda</span></div>
+    <div><b id="nOk">0</b><span>Faol</span></div>
+    <div><b id="nSoon">0</b><span>Tez tugaydi</span></div>
     <div><b id="nEnd">0</b><span>Tugagan</span></div>
   </div>
 </header>
 <main class="wrap">
-  <div class="bar"><input id="q" type="search" placeholder="Raqam yoki doʻkon nomi" aria-label="Qidirish"><button id="add" class="pri">+ Mijoz</button></div>
+  <div class="bar"><input id="q" type="search" placeholder="Raqam yoki doʻkon nomi" aria-label="Qidirish"><button id="add" class="pri">+ Hisob ochish</button></div>
   <div class="filt" id="filt">
     <button data-f="all" class="on">Hammasi</button>
     <button data-f="soon">Tez tugaydi</button>
-    <button data-f="tr">Sinovda</button>
-    <button data-f="ok">Toʻlagan</button>
+    <button data-f="ok">Faol</button>
     <button data-f="end">Tugagan</button>
   </div>
   <ul id="list"><li class="empty">Yuklanmoqda…</li></ul>
@@ -90,6 +89,6 @@
 
 <script src="config.js"></script>
 <script src="vendor/supabase-2.120.0.js"></script>
-<script src="admin.js?v=5"></script>
+<script src="admin.js?v=6"></script>
 </body>
 </html>

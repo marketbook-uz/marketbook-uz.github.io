@@ -58,8 +58,19 @@ begin
   update public.subscriptions set shop = nullif(trim(p_shop), '') where merchant_id = p_merchant;
 end $$;
 
--- Янги мижоз очиш: телефон + парол. Синов муддати p_days кун.
-create or replace function public.daftar_admin_create(p_phone text, p_password text, p_shop text default null, p_days int default 7) returns uuid
+-- Бепул синов йўқ: Supabase панелидан қўшилган ҳисоб ҳам муддатсиз (ёпиқ) очилади
+create or replace function public.daftar_new_user() returns trigger
+language plpgsql security definer set search_path = public as $$
+begin
+  insert into public.subscriptions (merchant_id, phone, shop, paid_until)
+  values (new.id, split_part(new.email, '@', 1), new.raw_user_meta_data->>'shop', public.daftar_today() - 1)
+  on conflict (merchant_id) do nothing;
+  return new;
+end $$;
+
+-- Янги ҳисоб очиш: телефон + парол + тўланган тариф (ой)
+drop function if exists public.daftar_admin_create(text, text, text, int);
+create or replace function public.daftar_admin_create(p_phone text, p_password text, p_shop text default null, p_months int default 2, p_note text default null) returns uuid
 language plpgsql security definer set search_path = public, extensions as $$
 declare
   uid uuid := gen_random_uuid();
@@ -70,6 +81,7 @@ begin
   if length(ph) = 9 then ph := '998' || ph; end if;
   if length(ph) <> 12 then raise exception 'bad_phone'; end if;
   if length(coalesce(p_password, '')) < 6 then raise exception 'short_password'; end if;
+  if p_months is null or p_months < 1 or p_months > 60 then raise exception 'bad_months'; end if;
   em := ph || '@users.bozordaftari.app';
   if exists (select 1 from auth.users where lower(email) = em) then raise exception 'phone_exists'; end if;
 
@@ -88,10 +100,9 @@ begin
     jsonb_build_object('sub', uid::text, 'email', em, 'email_verified', true, 'phone_verified', false),
     'email', now(), now(), now());
 
-  -- обуна ёзуви триггер орқали очилади; муддат ва номни аниқ қўямиз
-  insert into public.subscriptions (merchant_id, phone, shop, paid_until)
-  values (uid, ph, nullif(trim(coalesce(p_shop, '')), ''), public.daftar_today() + greatest(coalesce(p_days, 7), 0))
-  on conflict (merchant_id) do update set phone = excluded.phone, shop = excluded.shop, paid_until = excluded.paid_until;
+  insert into public.subscriptions (merchant_id, phone, shop, paid_until, note)
+  values (uid, ph, nullif(trim(coalesce(p_shop, '')), ''), (public.daftar_today() + make_interval(months => p_months))::date, p_note)
+  on conflict (merchant_id) do update set phone = excluded.phone, shop = excluded.shop, paid_until = excluded.paid_until, note = excluded.note;
   return uid;
 end $$;
 
@@ -110,12 +121,12 @@ revoke all on function public.daftar_admin_list() from public, anon;
 revoke all on function public.daftar_admin_extend(uuid, int, text) from public, anon;
 revoke all on function public.daftar_admin_set_date(uuid, date, text) from public, anon;
 revoke all on function public.daftar_admin_set_shop(uuid, text) from public, anon;
-revoke all on function public.daftar_admin_create(text, text, text, int) from public, anon;
+revoke all on function public.daftar_admin_create(text, text, text, int, text) from public, anon;
 revoke all on function public.daftar_admin_password(uuid, text) from public, anon;
 grant execute on function public.daftar_is_admin() to authenticated;
 grant execute on function public.daftar_admin_list() to authenticated;
 grant execute on function public.daftar_admin_extend(uuid, int, text) to authenticated;
 grant execute on function public.daftar_admin_set_date(uuid, date, text) to authenticated;
 grant execute on function public.daftar_admin_set_shop(uuid, text) to authenticated;
-grant execute on function public.daftar_admin_create(text, text, text, int) to authenticated;
+grant execute on function public.daftar_admin_create(text, text, text, int, text) to authenticated;
 grant execute on function public.daftar_admin_password(uuid, text) to authenticated;

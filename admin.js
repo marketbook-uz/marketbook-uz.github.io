@@ -9,9 +9,8 @@ const tashToday = () => { const p = new Intl.DateTimeFormat('en-CA', { timeZone:
 const dstr = s => { if (!s) return '—'; const [y, m, d] = String(s).slice(0, 10).split('-'); return d + '.' + m + '.' + y; };
 const daysLeft = s => s ? Math.round((new Date(s) - new Date(tashToday())) / 864e5) : -1;
 const phoneFmt = d => { d = String(d || ''); return d.length === 12 ? `+${d.slice(0, 3)} ${d.slice(3, 5)} ${d.slice(5, 8)} ${d.slice(8, 10)} ${d.slice(10)}` : (d ? '+' + d : ''); };
-const isTrial = m => m.paid_until && m.created_at && (new Date(m.paid_until) - new Date(String(m.created_at).slice(0, 10))) / 864e5 <= 8;
-const status = m => { const d = daysLeft(m.paid_until); return d < 0 ? 'end' : isTrial(m) ? 'tr' : 'ok'; };
-const ST = { ok: 'Toʻlagan', tr: 'Sinovda', end: 'Tugagan' };
+const status = m => { const d = daysLeft(m.paid_until); return d < 0 ? 'end' : 'ok'; };
+const ST = { ok: 'Faol', end: 'Tugagan' };
 const genPw = () => { const a = '23456789'; let s = ''; const r = crypto.getRandomValues(new Uint32Array(6)); for (const x of r) s += a[x % a.length]; return s; };
 const errMsg = e => {
   const m = String(e?.message || e || '');
@@ -36,9 +35,9 @@ async function load() {
   render();
 }
 function render() {
-  const c = { ok: 0, tr: 0, end: 0 };
-  rows.forEach(m => c[status(m)]++);
-  $('nAll').textContent = rows.length; $('nOk').textContent = c.ok; $('nTr').textContent = c.tr; $('nEnd').textContent = c.end;
+  const c = { ok: 0, end: 0, soon: 0 };
+  rows.forEach(m => { c[status(m)]++; const d = daysLeft(m.paid_until); if (d >= 0 && d <= 7) c.soon++; });
+  $('nAll').textContent = rows.length; $('nOk').textContent = c.ok; $('nSoon').textContent = c.soon; $('nEnd').textContent = c.end;
   const q = $('q').value.trim().toLowerCase(), qd = q.replace(/\D/g, '');
   let list = rows.filter(m => !q || (m.shop || '').toLowerCase().includes(q) || (qd && (m.phone || '').includes(qd)));
   if (filt === 'soon') list = list.filter(m => { const d = daysLeft(m.paid_until); return d >= 0 && d <= 7; });
@@ -48,7 +47,7 @@ function render() {
     const s = status(m), d = daysLeft(m.paid_until), mine = m.merchant_id === me.id;
     return `<li class="row" data-m="${esc(m.merchant_id)}"><div class="who"><b>${esc(m.shop || 'Nomsiz')}${mine ? ' (siz)' : ''}</b><span class="s">${esc(phoneFmt(m.phone))}</span></div>
       <div class="rt"><span class="st ${s}">${ST[s]}</span><div>${dstr(m.paid_until)}</div><div>${d >= 0 ? d + ' kun qoldi' : -d + ' kun oldin tugagan'}</div></div></li>`;
-  }).join('') : `<li class="empty">${rows.length ? 'Topilmadi' : 'Hali mijoz yoʻq. «+ Mijoz» ni bosing'}</li>`;
+  }).join('') : `<li class="empty">${rows.length ? 'Topilmadi' : 'Hali hisob yoʻq. «+ Hisob ochish» ni bosing'}</li>`;
 }
 
 /* ---------- oyna ---------- */
@@ -58,21 +57,25 @@ $('ov').addEventListener('click', e => { if (e.target.id === 'ov' || e.target.cl
 const loginText = (phone, pw) => `Bozor daftari\nSayt: ${SITE}\nLogin (telefon): ${phoneFmt(phone)}\nParol: ${pw}\n\nSaytni Safari da oching, kirish uchun shu raqam va parolni yozing. «Поделиться» → «На экран Домой» orqali telefonga oʻrnatib oling.`;
 
 function addForm() {
-  openSheet(`<h2>Yangi mijoz</h2>
+  openSheet(`<h2>Yangi hisob</h2>
     <form id="fAdd" novalidate>
       <label class="f"><span>Telefon raqami (login)</span><input id="nPhone" type="tel" inputmode="tel" placeholder="90 123 45 67" required></label>
       <label class="f"><span>Doʻkon / ismi</span><input id="nShop" placeholder="Masalan: Axmad, kiyim doʻkoni"></label>
       <label class="f"><span>Parol</span><input id="nPw" value="${genPw()}" autocomplete="off"></label>
-      <label class="f"><span>Bepul sinov (kun)</span><input id="nDays" type="number" inputmode="numeric" min="0" max="60" value="7"></label>
+      <span class="f" style="margin-bottom:4px"><span>Toʻlagan tarifi</span></span>
+      <div class="ext" id="nPlan">${[2, 6, 12].map((n, i) => `<button type="button" data-pm="${n}" class="${i === 0 ? 'acc' : ''}">${n === 12 ? '1 yil' : n + ' oy'}<small>${esc((CFG.plans || [])[i]?.price || '')}</small></button>`).join('')}</div>
       <div class="aerr" id="nErr" role="alert"></div>
       <div class="g2"><button type="button" data-close>Bekor</button><button type="submit" class="acc" id="nGo">Ochish</button></div>
     </form>`);
   setTimeout(() => $('nPhone').focus(), 50);
+  let months = 2;
+  $('nPlan').addEventListener('click', e => { const b = e.target.closest('[data-pm]'); if (!b) return; months = +b.dataset.pm; $('nPlan').querySelectorAll('button').forEach(x => x.classList.toggle('acc', x === b)); });
   $('fAdd').onsubmit = async e => {
     e.preventDefault();
-    const phone = $('nPhone').value, pw = $('nPw').value.trim(), shop = $('nShop').value.trim(), days = parseInt($('nDays').value, 10);
+    const phone = $('nPhone').value, pw = $('nPw').value.trim(), shop = $('nShop').value.trim();
+    const label = months === 12 ? '1 yillik' : months + ' oylik';
     $('nErr').textContent = ''; $('nGo').disabled = true;
-    const { data, error } = await sb.rpc('daftar_admin_create', { p_phone: phone, p_password: pw, p_shop: shop || null, p_days: isNaN(days) ? 7 : days });
+    const { data, error } = await sb.rpc('daftar_admin_create', { p_phone: phone, p_password: pw, p_shop: shop || null, p_months: months, p_note: `${label} toʻlandi ${dstr(tashToday())}` });
     $('nGo').disabled = false;
     if (error) { $('nErr').textContent = errMsg(error); return; }
     await load();

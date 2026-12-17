@@ -68,11 +68,9 @@ let sb = null, me = null, chan = null, paidUntil = null;
 
 const daysLeft = () => paidUntil ? Math.round((Date.parse(paidUntil) - Date.parse(today())) / 864e5) : -1;
 async function checkSub() {
-  const { data, error } = await sb.from('subscriptions').select('paid_until,created_at').eq('merchant_id', me.id).maybeSingle();
+  const { data, error } = await sb.from('subscriptions').select('paid_until').eq('merchant_id', me.id).maybeSingle();
   if (error) throw error;
   paidUntil = data?.paid_until || null;
-  // Синов: ҳисоб очилгандан бери муддат 7 кундан ошмаган бўлса (ҳали тўлов қилинмаган).
-  trial = !!(paidUntil && data?.created_at && (new Date(paidUntil) - new Date(String(data.created_at).slice(0, 10))) / 864e5 <= 8);
   return daysLeft() >= 0;
 }
 function showLock() {
@@ -82,7 +80,7 @@ function showLock() {
   $('lockContact').textContent = CFG.contact || '';
   put('lockPlans', plansHtml());
 }
-let trial = false, isAdmin = false;
+let isAdmin = false;
 function plansHtml() {
   const pl = CFG.plans || [];
   if (!pl.length) return '';
@@ -125,7 +123,7 @@ function render() {
   put('total', fmt(total) + '<small>сўм</small>');
   const dl = daysLeft();
   $('subWarn').hidden = !(paidUntil && dl >= 0 && dl <= 3);
-  if (!$('subWarn').hidden) txt('subWarn', (trial ? 'Бепул синов' : 'Обуна') + (dl === 0 ? ` бугун тугайди (${dstr(paidUntil)}).` : ` ${dl} кундан кейин тугайди (${dstr(paidUntil)}).`) + ' Тарифларни кўриш учун шу ерни босинг.');
+  if (!$('subWarn').hidden) txt('subWarn', 'Обуна' + (dl === 0 ? ` бугун тугайди (${dstr(paidUntil)}).` : ` ${dl} кундан кейин тугайди (${dstr(paidUntil)}).`) + ' Тарифларни кўриш учун шу ерни босинг.');
   txt('meta', !loaded ? 'Маълумот юкланмоқда…' : ids.length ? `${debtors} та қарздор · ${ids.length} та мижоз` : 'Ҳали мижоз йўқ');
   const openN = Object.values(needs).filter(n => !n.bought).length;
   put('nc', openN ? '<span class="pill">' + openN + '</span>' : '');
@@ -214,7 +212,7 @@ function renderSettings() {
     <h3 style="margin-top:4px">Дўкон номи</h3>
     <div class="bar"><input id="shopName" value="${esc(m.shop || '')}" placeholder="Масалан: Гулноза калпачоклари"><button id="saveShop" class="pri">Сақлаш</button></div>
     <div class="s" style="color:var(--mut);font-size:14px">Логин: ${esc(m.phone ? '+' + m.phone : (me.email || '').split('@')[0])}</div>
-    <div class="s" style="font-size:14px;margin-top:4px">${trial ? 'Бепул синов' : 'Обуна'}: <b>${paidUntil ? dstr(paidUntil) + ' гача' : '—'}</b>${daysLeft() >= 0 ? ` (${daysLeft()} кун қолди)` : ''}</div>
+    <div class="s" style="font-size:14px;margin-top:4px">Обуна: <b>${paidUntil ? dstr(paidUntil) + ' гача' : '—'}</b>${daysLeft() >= 0 ? ` (${daysLeft()} кун қолди)` : ''}</div>
 
     ${isAdmin ? '<a class="paycall" style="background:var(--ink);color:var(--bg)" href="admin.html">Админ панели: мижозлар ва муддатлар</a>' : ''}
     <h3>Тарифлар</h3>
