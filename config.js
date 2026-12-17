@@ -19,7 +19,8 @@ window.DAFTAR_CONFIG = {
   ],
   // Тайёр иловалар рўйхати (админ панелида мижозга уланади). Янги илова ясалганда шу ерга қўшилади.
   apps: [
-    { id: 'qarz', name: 'Qarz daftari (kalpachok)' }
+    { id: 'qarz', name: 'Qarz daftari (kalpachok)' },
+    { id: 'xalat', name: 'Xalat doʻkoni (tovarlar va razmerlar)' }
   ],
   // Мослаб ясаш (бир марталик). Бўш қолдирсангиз кўринмайди.
   setup: 'Дастурни ишингизга мослаб ясаш: $60 (бир марта). 1 йиллик тарифда — бепул.'

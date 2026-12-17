@@ -1,0 +1,232 @@
+<!DOCTYPE html>
+<html lang="uz-Latn">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Doʻkondagi tovarlar</title>
+<meta name="theme-color" content="#ff4a1c">
+<link rel="icon" href="../../icons/icon-192.png">
+<link rel="apple-touch-icon" href="../../icons/apple-touch-icon.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Doʻkon">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Roboto:wght@400;500;600&family=Roboto+Condensed:wght@700;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../../style.css?v=8">
+<style>
+  .top{justify-content:space-between;align-items:center}
+  .out{background:rgba(255,255,255,.18);border:0;color:#fff;min-height:40px;padding:0 12px;border-radius:10px;font-size:14px}
+  .hero h2{font-size:34px;margin:0 0 10px}
+  .tot{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+  .tot div{background:rgba(255,255,255,.16);border-radius:12px;padding:10px 12px}
+  .tot b{display:block;font:800 30px/1.05 "Roboto Condensed",sans-serif}
+  .tot span{font-size:13px;opacity:.9}
+  .card{display:flex;align-items:center;gap:12px;background:var(--card);border-radius:14px;padding:14px;margin-bottom:10px;cursor:pointer;border:0;width:100%;text-align:left;font:inherit;color:inherit}
+  .card .who{flex:1}.card b{display:block;font-size:18px}
+  .card .s{font-size:13px;color:var(--mut)}
+  .card .n{text-align:right}.card .n b{font:800 28px "Roboto Condensed",sans-serif}
+  .seg{display:inline-flex;background:var(--card);border-radius:12px;padding:3px;gap:3px}
+  .seg button{border:0;min-height:38px;padding:4px 14px;background:none;font-size:15px}
+  .seg button.on{background:var(--ink);color:var(--bg)}
+  .dhead{display:flex;justify-content:space-between;align-items:center;gap:10px;margin:4px 0 12px}
+  .back{border:0;background:none;padding:0;min-height:40px;color:var(--mut);font-size:15px}
+  .dname{font:800 32px/1.05 "Roboto Condensed",sans-serif;margin:0 0 12px}
+  .kpi{display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px;margin-bottom:16px}
+  .kpi div{background:var(--card);border-radius:12px;padding:10px}
+  .kpi b{display:block;font:800 clamp(16px,5vw,22px)/1.1 "Roboto Condensed",sans-serif;white-space:nowrap}
+  .kpi span{font-size:12px;color:var(--mut)}
+  .sz{display:grid;grid-template-columns:60px 1fr auto;align-items:center;gap:10px;padding:10px 4px;border-bottom:1px solid var(--line)}
+  .sz .lab{font:800 22px "Roboto Condensed",sans-serif}
+  .sz.off .lab,.sz.off .q{opacity:.4}
+  .av{border-radius:99px;min-height:34px;padding:2px 12px;font-size:13px;justify-self:start}
+  .av.on{background:color-mix(in srgb,var(--ok) 18%,transparent);color:var(--ok);border-color:transparent}
+  .av.no{background:color-mix(in srgb,var(--acc) 14%,transparent);color:var(--acc);border-color:transparent}
+  .q{display:flex;align-items:center;gap:6px}
+  .q button{width:42px;min-height:42px;padding:0;font-size:22px}
+  .q input{width:64px;text-align:center;min-height:42px;padding:6px}
+  .saved{font-size:13px;color:var(--mut);text-align:center;margin:10px 0}
+  #auth{min-height:100vh;display:flex;align-items:center;justify-content:center;padding:24px 16px;background:var(--acc)}
+  #auth[hidden],#app[hidden]{display:none}
+</style>
+</head>
+<body>
+<section id="auth"><div class="abox"><h1>Yuklanmoqda…</h1><p class="lead" id="authMsg"></p><a href="../../" class="acc" style="display:none" id="toLogin">Kirish sahifasi</a></div></section>
+
+<div id="app" hidden>
+<header>
+  <div class="wrap top"><h1 id="shopTitle">Doʻkon</h1><button class="out" id="out" type="button">Chiqish</button></div>
+  <div class="wrap hero">
+    <h2>Doʻkondagi tovarlar</h2>
+    <div class="tot">
+      <div><b id="tCount">0</b><span>Jami (dona)</span></div>
+      <div><b id="tSum">0</b><span id="tSumL">Qiymati, soʻm</span></div>
+    </div>
+  </div>
+</header>
+<main class="wrap">
+  <div id="warn" class="note" hidden></div>
+  <section id="vList"></section>
+  <section id="vItem" hidden></section>
+</main>
+</div>
+
+<div id="ov" class="ov" hidden><div class="sheet" id="sh"></div></div>
+<div id="toast" class="toast" hidden></div>
+
+<script src="../../config.js"></script>
+<script src="../../vendor/supabase-2.120.0.js"></script>
+<script>
+{
+const APP = 'xalat', KIND = 'xitems';
+const CFG = window.DAFTAR_CONFIG || {};
+const $ = i => document.getElementById(i);
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const fmt = n => Math.round(+n || 0).toString().replace(/\B(?=(\d{3})+(?!\d))/g, ' ');
+const SIZES = []; for (let s = 30; s <= 60; s += 2) SIZES.push(String(s));
+const mkSizes = () => Object.fromEntries(SIZES.map(s => [s, { on: +s <= 40, qty: 0 }]));
+const DEFAULTS = [
+  { id: 'oq', name: 'Oq xalat', dona: 100000, optom: 90000, sort: 1 },
+  { id: 'rangli', name: 'Rangli xalat', dona: 200000, optom: 180000, sort: 2 },
+  { id: 'jarrohlik', name: 'Jarrohlik xalati', dona: 150000, optom: 135000, sort: 3 }
+];
+
+let sb, me, items = {}, cur = null, mode = localStorage.getItem('xalat-mode') || 'dona', tt;
+const count = it => Object.values(it.sizes || {}).reduce((a, z) => a + (z.on ? (+z.qty || 0) : 0), 0);
+const price = it => mode === 'optom' ? (+it.optom || 0) : (+it.dona || 0);
+const list = () => Object.values(items).sort((a, b) => (a.sort ?? 99) - (b.sort ?? 99) || a.name.localeCompare(b.name));
+function toast(m) { $('toast').textContent = m; $('toast').hidden = false; clearTimeout(tt); tt = setTimeout(() => $('toast').hidden = true, 2500); }
+function warn(m) { $('warn').hidden = !m; $('warn').textContent = m || ''; }
+
+/* ---------- saqlash ---------- */
+const timers = {};
+function save(it, now) {
+  items[it.id] = it;
+  clearTimeout(timers[it.id]);
+  const go = async () => {
+    const data = { ...it }; delete data.id;
+    const { error } = await sb.from('records').upsert({ merchant_id: me.id, kind: KIND, id: it.id, data, updated_at: new Date().toISOString() }, { onConflict: 'merchant_id,kind,id' });
+    if (error) warn('Saqlanmadi: ' + error.message + '. Internetni tekshiring.'); else warn('');
+  };
+  if (now) go(); else timers[it.id] = setTimeout(go, 600);
+}
+async function del(id) {
+  delete items[id];
+  const { error } = await sb.from('records').delete().eq('kind', KIND).eq('id', id);
+  if (error) warn('Oʻchirilmadi: ' + error.message);
+}
+async function load() {
+  const { data, error } = await sb.from('records').select('kind,id,data').in('kind', [KIND, 'xmeta']);
+  if (error) throw error;
+  items = {}; let seeded = false;
+  for (const r of data) { if (r.kind === KIND) items[r.id] = { ...r.data, id: r.id }; else if (r.id === 'seeded') seeded = true; }
+  if (!seeded) {
+    for (const d of DEFAULTS) if (!items[d.id]) save({ ...d, sizes: mkSizes() }, true);
+    await sb.from('records').upsert({ merchant_id: me.id, kind: 'xmeta', id: 'seeded', data: { at: new Date().toISOString() } }, { onConflict: 'merchant_id,kind,id' });
+  }
+}
+
+/* ---------- koʻrinish ---------- */
+function render() {
+  const all = list();
+  const total = all.reduce((a, it) => a + count(it), 0);
+  const sum = all.reduce((a, it) => a + count(it) * price(it), 0);
+  $('tCount').textContent = fmt(total);
+  $('tSum').textContent = fmt(sum);
+  $('tSumL').textContent = (mode === 'optom' ? 'Optom narxda' : 'Dona narxda') + ', soʻm';
+  if (cur && items[cur]) return renderItem(items[cur]);
+  cur = null; $('vItem').hidden = true; $('vItem').innerHTML = ''; $('vList').hidden = false;
+  $('vList').innerHTML = `<div class="dhead"><b style="font-size:17px">Xalatlar</b><div class="seg">${segBtns()}</div></div>`
+    + (all.length ? all.map(it => { const n = count(it); return `<button class="card" type="button" data-it="${esc(it.id)}"><div class="who"><b>${esc(it.name)}</b><span class="s">Dona: ${fmt(it.dona)} · Optom: ${fmt(it.optom)} soʻm</span><span class="s" style="display:block">Jami: ${fmt(n * price(it))} soʻm</span></div><div class="n"><b>${fmt(n)}</b><span class="s">dona</span></div></button>`; }).join('') : '<p class="empty">Hali tovar yoʻq</p>')
+    + `<button type="button" class="acc" id="addIt" style="width:100%;margin-top:6px">+ Tovar qoʻshish</button>`;
+}
+const segBtns = () => `<button type="button" data-mode="dona" class="${mode === 'dona' ? 'on' : ''}">Dona</button><button type="button" data-mode="optom" class="${mode === 'optom' ? 'on' : ''}">Optom</button>`;
+function renderItem(it) {
+  $('vList').hidden = true; $('vList').innerHTML = ''; $('vItem').hidden = false;
+  const n = count(it), p = price(it);
+  const sizes = SIZES.concat(Object.keys(it.sizes || {}).filter(s => !SIZES.includes(s))).sort((a, b) => a - b);
+  $('vItem').innerHTML = `<div class="dhead"><button class="back" type="button" id="back">‹ Orqaga</button><div class="seg">${segBtns()}</div></div>
+    <h2 class="dname">${esc(it.name)}</h2>
+    <div class="kpi">
+      <div><b>${fmt(n)}</b><span>Jami, dona</span></div>
+      <div><b>${fmt(p)}</b><span>${mode === 'optom' ? 'Optom narxi' : '1 donasi'}, soʻm</span></div>
+      <div><b>${fmt(n * p)}</b><span>Jami summa, soʻm</span></div>
+    </div>
+    <b style="font-size:17px">Razmerlar</b>
+    <p class="s" style="color:var(--mut);font-size:13px;margin:2px 0 6px">«Bor / Yoʻq» ni bosib oʻzgartirasiz. Sonini − / + yoki raqam yozib kiritasiz.</p>
+    ${sizes.map(s => { const z = (it.sizes || {})[s] || { on: false, qty: 0 }; return `<div class="sz ${z.on ? '' : 'off'}" data-s="${esc(s)}">
+      <span class="lab">${esc(s)}</span>
+      <button type="button" class="av ${z.on ? 'on' : 'no'}" data-av>${z.on ? 'Bor' : 'Yoʻq'}</button>
+      <span class="q"><button type="button" data-d="-1" ${z.on ? '' : 'disabled'}>−</button><input type="number" inputmode="numeric" min="0" value="${+z.qty || 0}" ${z.on ? '' : 'disabled'} aria-label="${esc(s)} razmer soni"><button type="button" data-d="1" ${z.on ? '' : 'disabled'}>+</button></span></div>`; }).join('')}
+    <div class="g2" style="margin-top:16px"><button type="button" id="editIt">Nomi va narxi</button><button type="button" id="delIt" style="color:var(--acc)">Oʻchirish</button></div>`;
+}
+function setQty(s, v) {
+  const it = items[cur]; if (!it) return;
+  it.sizes = it.sizes || {}; const z = it.sizes[s] = it.sizes[s] || { on: true, qty: 0 };
+  z.qty = Math.max(0, Math.floor(+v || 0));
+  save(it); updateKpi();
+}
+function updateKpi() {
+  const it = items[cur]; const n = count(it), p = price(it);
+  const k = $('vItem').querySelectorAll('.kpi b'); k[0].textContent = fmt(n); k[2].textContent = fmt(n * p);
+  const all = list(); $('tCount').textContent = fmt(all.reduce((a, x) => a + count(x), 0)); $('tSum').textContent = fmt(all.reduce((a, x) => a + count(x) * price(x), 0));
+}
+
+/* ---------- forma ---------- */
+function itemForm(it) {
+  const isNew = !it; it = it || { id: 'i' + Date.now().toString(36), name: '', dona: '', optom: '', sort: 99, sizes: mkSizes() };
+  $('sh').innerHTML = `<h2>${isNew ? 'Yangi tovar' : 'Nomi va narxi'}</h2><form id="f" novalidate>
+    <label class="f"><span>Nomi</span><input id="fN" value="${esc(it.name)}" placeholder="Masalan: Hijobli xalat" required></label>
+    <div class="g2"><label class="f"><span>1 donasi, soʻm</span><input id="fD" type="number" inputmode="numeric" value="${esc(it.dona)}"></label>
+    <label class="f"><span>Optom narxi, soʻm</span><input id="fO" type="number" inputmode="numeric" value="${esc(it.optom)}"></label></div>
+    <div class="aerr" id="fE"></div>
+    <div class="g2"><button type="button" id="fC">Bekor</button><button type="submit" class="acc">Saqlash</button></div></form>`;
+  $('ov').hidden = false; setTimeout(() => $('fN').focus(), 50);
+  $('fC').onclick = () => $('ov').hidden = true;
+  $('f').onsubmit = e => {
+    e.preventDefault();
+    const name = $('fN').value.trim(); if (!name) return $('fE').textContent = 'Nomini yozing';
+    save({ ...it, name, dona: +$('fD').value || 0, optom: +$('fO').value || 0 }, true);
+    $('ov').hidden = true; if (isNew) cur = it.id; render(); toast('Saqlandi');
+  };
+}
+
+/* ---------- hodisalar ---------- */
+document.addEventListener('click', e => {
+  const m = e.target.closest('[data-mode]'); if (m) { mode = m.dataset.mode; localStorage.setItem('xalat-mode', mode); render(); return; }
+  const c = e.target.closest('[data-it]'); if (c) { cur = c.dataset.it; render(); scrollTo(0, 0); return; }
+  if (e.target.closest('#back')) { cur = null; render(); return; }
+  if (e.target.closest('#addIt')) return itemForm();
+  if (e.target.closest('#editIt')) return itemForm(items[cur]);
+  if (e.target.closest('#delIt')) { const it = items[cur]; if (it && confirm(`«${it.name}» oʻchirilsinmi?`)) { del(it.id); cur = null; render(); toast('Oʻchirildi'); } return; }
+  const row = e.target.closest('.sz'); if (!row) return;
+  const s = row.dataset.s, it = items[cur];
+  if (e.target.closest('[data-av]')) { it.sizes = it.sizes || {}; const z = it.sizes[s] = it.sizes[s] || { on: false, qty: 0 }; z.on = !z.on; save(it); renderItem(it); updateKpi(); return; }
+  const d = e.target.closest('[data-d]'); if (d) { const inp = row.querySelector('input'); inp.value = Math.max(0, (+inp.value || 0) + +d.dataset.d); setQty(s, inp.value); }
+});
+document.addEventListener('input', e => { const row = e.target.closest('.sz'); if (row && e.target.matches('input')) setQty(row.dataset.s, e.target.value); });
+$('ov').addEventListener('click', e => { if (e.target.id === 'ov') $('ov').hidden = true; });
+$('out').onclick = async () => { await sb.auth.signOut(); location.replace('../../'); };
+
+/* ---------- kirish ---------- */
+async function start(user) {
+  if (!user) return location.replace('../../');
+  if (me && me.id === user.id) return;
+  me = user;
+  const { data: sub, error } = await sb.from('subscriptions').select('*').eq('merchant_id', me.id).maybeSingle();
+  if (error) { $('authMsg').textContent = 'Ulanib boʻlmadi: ' + error.message; return; }
+  const today = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Tashkent' }).format(new Date());
+  if (!sub || !sub.paid_until || sub.paid_until < today || sub.app !== APP) return location.replace('../../');
+  $('shopTitle').textContent = sub.shop || me.user_metadata?.shop || 'Doʻkon';
+  try { await load(); } catch (e) { $('authMsg').textContent = 'Maʼlumot yuklanmadi: ' + e.message; return; }
+  $('auth').hidden = true; $('app').hidden = false; render();
+}
+if (!window.supabase || !CFG.url) { $('authMsg').textContent = 'Sozlamalar topilmadi'; }
+else {
+  sb = window.supabase.createClient(CFG.url, CFG.anonKey, { auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: false } });
+  sb.auth.onAuthStateChange((ev, s) => setTimeout(() => start(s?.user || null), 0));
+  document.addEventListener('visibilitychange', async () => { if (!document.hidden && me && !document.activeElement?.matches('input')) { try { await load(); render(); } catch (e) {} } });
+}
+}
+</script>
+</body>
+</html>
