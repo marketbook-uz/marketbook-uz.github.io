@@ -68,9 +68,11 @@ let sb = null, me = null, chan = null, paidUntil = null;
 
 const daysLeft = () => paidUntil ? Math.round((Date.parse(paidUntil) - Date.parse(today())) / 864e5) : -1;
 async function checkSub() {
-  const { data, error } = await sb.from('subscriptions').select('paid_until').eq('merchant_id', me.id).maybeSingle();
+  const { data, error } = await sb.from('subscriptions').select('paid_until,created_at').eq('merchant_id', me.id).maybeSingle();
   if (error) throw error;
   paidUntil = data?.paid_until || null;
+  // Синов: ҳисоб очилгандан бери муддат 7 кундан ошмаган бўлса (ҳали тўлов қилинмаган).
+  trial = !!(paidUntil && data?.created_at && (new Date(paidUntil) - new Date(String(data.created_at).slice(0, 10))) / 864e5 <= 8);
   return daysLeft() >= 0;
 }
 function showLock() {
@@ -78,6 +80,15 @@ function showLock() {
   closeForm(); $('app').hidden = true; $('auth').hidden = true; $('lock').hidden = false;
   txt('lockMsg', paidUntil ? `Обунангиз ${dstr(paidUntil)} куни тугаган.` : 'Сизда ҳали обуна йўқ.');
   $('lockContact').textContent = CFG.contact || '';
+  put('lockPlans', plansHtml());
+}
+let trial = false;
+function plansHtml() {
+  const pl = CFG.plans || [];
+  if (!pl.length) return '';
+  return `<div class="plans">${pl.map(p => `<div class="plan${p.best ? ' best' : ''}">${p.best ? '<span class="tag">Энг фойдали</span>' : ''}<b>${esc(p.name)}</b><span class="pr">${esc(p.price)}</span><span class="s">${esc(p.note || '')}</span></div>`).join('')}</div>`
+    + (CFG.setup ? `<p class="s" style="color:var(--mut);font-size:14px;margin:8px 0 0">${esc(CFG.setup)}</p>` : '')
+    + (CFG.phone ? `<a class="paycall" href="tel:${esc(CFG.phone)}">📞 Тўлов учун қўнғироқ қилиш</a>` : '');
 }
 const catalog = () => Object.entries(products).map(([id, p]) => ({ id, ...p })).sort((a, b) => (a.sort ?? 0) - (b.sort ?? 0) || (a.name || '').localeCompare(b.name || ''));
 const bal = cid => Object.values(txs).reduce((s, t) => t.cid !== cid ? s : s + ((t.type === 'sale' || t.type === 'start') ? t.amount : t.type === 'pay' ? -t.amount : 0), 0);
@@ -114,7 +125,7 @@ function render() {
   put('total', fmt(total) + '<small>сўм</small>');
   const dl = daysLeft();
   $('subWarn').hidden = !(paidUntil && dl >= 0 && dl <= 3);
-  if (!$('subWarn').hidden) txt('subWarn', dl === 0 ? `Обуна бугун тугайди (${dstr(paidUntil)}). Дастур эгасига мурожаат қилинг.` : `Обуна ${dl} кундан кейин тугайди (${dstr(paidUntil)}). Дастур эгасига мурожаат қилинг.`);
+  if (!$('subWarn').hidden) txt('subWarn', (trial ? 'Бепул синов' : 'Обуна') + (dl === 0 ? ` бугун тугайди (${dstr(paidUntil)}).` : ` ${dl} кундан кейин тугайди (${dstr(paidUntil)}).`) + ' Тарифларни кўриш учун шу ерни босинг.');
   txt('meta', !loaded ? 'Маълумот юкланмоқда…' : ids.length ? `${debtors} та қарздор · ${ids.length} та мижоз` : 'Ҳали мижоз йўқ');
   const openN = Object.values(needs).filter(n => !n.bought).length;
   put('nc', openN ? '<span class="pill">' + openN + '</span>' : '');
@@ -203,7 +214,10 @@ function renderSettings() {
     <h3 style="margin-top:4px">Дўкон номи</h3>
     <div class="bar"><input id="shopName" value="${esc(m.shop || '')}" placeholder="Масалан: Гулноза калпачоклари"><button id="saveShop" class="pri">Сақлаш</button></div>
     <div class="s" style="color:var(--mut);font-size:14px">Логин: ${esc(m.phone ? '+' + m.phone : (me.email || '').split('@')[0])}</div>
-    <div class="s" style="font-size:14px;margin-top:4px">Обуна: <b>${paidUntil ? dstr(paidUntil) + ' гача' : '—'}</b>${daysLeft() >= 0 ? ` (${daysLeft()} кун қолди)` : ''}</div>
+    <div class="s" style="font-size:14px;margin-top:4px">${trial ? 'Бепул синов' : 'Обуна'}: <b>${paidUntil ? dstr(paidUntil) + ' гача' : '—'}</b>${daysLeft() >= 0 ? ` (${daysLeft()} кун қолди)` : ''}</div>
+
+    <h3>Тарифлар</h3>
+    ${plansHtml()}
 
     <h3>Ёзув</h3>
     <div class="scr"><button data-scr="cyr" class="${LAT ? '' : 'on'}">Кирилл</button><button data-scr="lat" class="${LAT ? 'on' : ''}">${esc('Lotin')}</button></div>
@@ -577,6 +591,7 @@ $('tundo').onclick = () => { if (lastDel) lastDel.forEach(([p, v]) => save(p, v)
 /* ---------- ҳодисалар ---------- */
 $('tabs').onclick = e => { const b = e.target.closest('button'); if (b) { view = b.dataset.v; render(); scrollTo(0, 0); } };
 $('gear').onclick = () => { view = 'settings'; render(); scrollTo(0, 0); };
+$('subWarn').onclick = () => $('gear').click();
 $('q').addEventListener('input', render);
 $('v-shop').addEventListener('input', e => { if (e.target.id === 'sq2') render(); });
 $('v-shop').addEventListener('click', e => { if (e.target.id === 'addS') shopAdd(); });

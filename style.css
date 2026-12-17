@@ -124,3 +124,13 @@ h3{font-size:15px;color:var(--mut);font-weight:600;margin:18px 0 4px}
 .danger{color:var(--acc)}
 @media(max-width:420px){.gear span{display:none}}
 .atabs[hidden],#suOnly[hidden],#aHelp[hidden]{display:none}
+
+.plans{display:grid;gap:8px}
+.plan{position:relative;display:grid;grid-template-columns:1fr auto;align-items:center;gap:2px 10px;background:var(--card);border:2px solid transparent;border-radius:14px;padding:12px 14px}
+.plan b{font-size:17px}
+.plan .pr{grid-row:span 2;font-size:24px;font-weight:800;border:0;padding:0;display:block}
+.plan .s{color:var(--mut);font-size:13px}
+.plan.best{border-color:var(--acc)}
+.plan .tag{position:absolute;top:-10px;left:12px;background:var(--acc);color:#fff;font-size:11px;font-weight:700;padding:2px 8px;border-radius:99px}
+.paycall{display:flex;align-items:center;justify-content:center;min-height:50px;margin-top:12px;border-radius:12px;background:var(--ok,#1f8a4c);color:#fff;font-weight:700;text-decoration:none;font-size:16px}
+#subWarn{cursor:pointer}
