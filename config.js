@@ -18,6 +18,8 @@ window.DAFTAR_CONFIG = {
     { name: '1 йиллик', price: '$180', note: 'ойига $15 · $120 тежайсиз', best: true }
   ],
   // Тайёр иловалар рўйхати (админ панелида мижозга уланади). Янги илова ясалганда шу ерга қўшилади.
+  // Prime: hisobotlar (kunlik/haftalik/oylik, grafiklar). Admin panelda har mijozga alohida yoqiladi.
+  primePlans: [{ name: 'Prime 2 ойлик', price: '$100' }, { name: 'Prime 6 ойлик', price: '$250' }, { name: 'Prime 1 йиллик', price: '$420', best: true }],
   apps: [
     { id: 'qarz', name: 'Qarz daftari (kalpachok)' },
     { id: 'xalat', name: 'Xalat doʻkoni (tovarlar va razmerlar)' }
