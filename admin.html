@@ -46,7 +46,20 @@
   .filt{display:flex;gap:6px;overflow-x:auto;margin-bottom:10px}
   .filt button{flex:none;min-height:38px;padding:6px 12px;font-size:14px;white-space:nowrap}
   .filt button.on{background:var(--ink);color:var(--bg);border-color:var(--ink)}
-  #ov[hidden],#auth[hidden],#adm[hidden],#deny[hidden]{display:none}
+  .rem{margin:0 0 14px;border:1.5px solid color-mix(in srgb,var(--acc) 45%,transparent);background:color-mix(in srgb,var(--acc) 7%,transparent);border-radius:14px;padding:4px 12px 8px}
+  .remh{all:unset;box-sizing:border-box;width:100%;display:flex;align-items:center;gap:8px;min-height:44px;cursor:pointer;font-weight:700;font-size:16px}
+  .remh span{flex:1}.remh b{background:var(--acc);color:#fff;border-radius:99px;min-width:26px;text-align:center;padding:2px 8px;font-size:14px}.remh i{font-style:normal;opacity:.6}
+  .rem.shut .remp,.rem.shut ul{display:none}.rem.shut .remh i{transform:rotate(-90deg)}
+  .remp{margin:0 0 8px;font-size:13px;color:var(--mut)}
+  .rem ul{list-style:none;margin:0;padding:0}
+  .rem li{border-top:1px solid color-mix(in srgb,var(--mut) 25%,transparent);padding:10px 0}
+  .rem li.done{opacity:.55}
+  .rem .rt1{display:flex;justify-content:space-between;gap:8px;align-items:baseline}.rem .rt1 b{font-size:16px}
+  .rem .rt2{font-size:13px;color:var(--acc);font-weight:600;margin:2px 0 8px}.rem li.done .rt2{color:var(--ok)}
+  .rem .rbtn{display:grid;grid-template-columns:repeat(3,1fr);gap:6px}
+  .rem .rbtn a,.rem .rbtn button{min-height:40px;font-size:14px;display:flex;align-items:center;justify-content:center;text-decoration:none;color:inherit;border:1px solid color-mix(in srgb,var(--mut) 40%,transparent);border-radius:10px;background:var(--card);padding:0 6px}
+  .rem .rbtn .tg{background:#2aabee;color:#fff;border-color:#2aabee}
+  #rem[hidden],#ov[hidden],#auth[hidden],#adm[hidden],#deny[hidden]{display:none}
 </style>
 </head>
 <body>
@@ -88,6 +101,11 @@
   </div>
 </header>
 <main class="wrap">
+  <section class="rem" id="rem" hidden>
+    <button type="button" class="remh" id="remH"><span>⏰ Toʻlov eslatmasi</span><b id="remN">0</b><i id="remA">▾</i></button>
+    <p class="remp">Muddati 3 kun ichida tugaydigan yoki yaqinda tugaganlar. Tugmani bosing — tayyor xabar ochiladi.</p>
+    <ul id="remL"></ul>
+  </section>
   <div class="bar"><input id="q" type="search" placeholder="Raqam yoki doʻkon nomi" aria-label="Qidirish"><button id="add" class="pri">+ Hisob ochish</button></div>
   <div class="filt" id="filt">
     <button data-f="all" class="on">Hammasi</button>
@@ -107,6 +125,6 @@
 
 <script src="config.js"></script>
 <script src="vendor/supabase-2.120.0.js"></script>
-<script src="admin.js?v=14"></script>
+<script src="admin.js?v=15"></script>
 </body>
 </html>

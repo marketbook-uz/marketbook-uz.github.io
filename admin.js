@@ -41,6 +41,7 @@ async function load() {
   render();
 }
 function render() {
+  renderRem();
   const c = { ok: 0, end: 0, soon: 0, p: 0, psoon: 0, pend: 0 };
   rows.forEach(m => { c[status(m)]++; const d = daysLeft(m.paid_until); if (d >= 0 && d <= 7) c.soon++; const ps = pstat(m); if (ps) c[ps]++; if (ps === 'psoon') c.p++; });
   $('nAll').textContent = rows.length; $('nOk').textContent = c.ok; $('nSoon').textContent = c.soon; $('nEnd').textContent = c.end;
@@ -61,6 +62,52 @@ function render() {
       <div class="rt"><span class="st ${s}">${ST[s]}</span><div>${dstr(m.paid_until)}</div><div>${d >= 0 ? d + ' kun qoldi' : -d + ' kun oldin tugagan'}</div></div></li>`;
   }).join('') : `<li class="empty">${rows.length ? 'Topilmadi' : 'Hali hisob yoʻq. «+ Hisob ochish» ni bosing'}</li>`;
 }
+
+/* ---------- toʻlov eslatmasi ---------- */
+const REM_KEY = 'mbRemind';
+const remGet = () => { try { return JSON.parse(localStorage.getItem(REM_KEY) || '{}'); } catch { return {}; } };
+const remMark = id => { const r = remGet(); r[id] = tashToday(); localStorage.setItem(REM_KEY, JSON.stringify(r)); };
+const PLAN_UZ = ['2 oylik', '6 oylik', '1 yillik'];
+const priceLine = (pl, pre) => (pl || []).map((p, i) => `${pre}${PLAN_UZ[i] || p.name} — ${p.price}`).join('\n');
+function remItems() {
+  const out = [];
+  rows.forEach(m => {
+    if (m.merchant_id === me.id) return;
+    const d = daysLeft(m.paid_until);
+    if (m.paid_until && d <= 3 && d >= -30) out.push({ m, kind: 'main', d, date: m.paid_until });
+    else if (m.prime_until) { const pd = daysLeft(m.prime_until); if (pd <= 3 && pd >= -7) out.push({ m, kind: 'prime', d: pd, date: m.prime_until }); }
+  });
+  return out.sort((a, b) => a.d - b.d);
+}
+function remText(it) {
+  const { m, kind, d, date } = it, shop = m.shop ? `«${m.shop}» ` : '';
+  const what = kind === 'prime' ? `${shop}doʻkoningizning ⭐ Prime (hisobotlar) muddati` : `${shop}doʻkoningizning MarketBook hisobi muddati`;
+  const when = d > 0 ? `${dstr(date)} da tugaydi (${d} kun qoldi).` : d === 0 ? `bugun (${dstr(date)}) tugaydi.` : `${dstr(date)} da tugadi.`;
+  const after = kind === 'prime' ? 'Uzaytirmasangiz, hisobotlar va ranglar yopiladi, daftaringiz esa ishlayveradi.' : 'Uzaytirmasangiz, ilovaga kirish yopiladi. Yozuvlaringiz saqlanib qoladi.';
+  return `Assalomu alaykum! MarketBook dan yozyapmiz.\n\n${what} ${when}\n${after}\n\nUzaytirish narxlari:\n${priceLine(kind === 'prime' ? CFG.primePlans : CFG.plans, kind === 'prime' ? 'Prime ' : '')}\n\nToʻlov va savollar uchun: ${phoneFmt(String(CFG.phone || '').replace(/\D/g, ''))}\nRahmat!`;
+}
+function renderRem() {
+  const items = remItems(), r = remGet(), today = tashToday();
+  $('rem').hidden = !items.length;
+  if (!items.length) return;
+  const todo = items.filter(it => r[it.m.merchant_id] !== today).length;
+  $('remN').textContent = todo || '✓';
+  $('remL').innerHTML = items.map((it, i) => {
+    const { m, kind, d, date } = it, done = r[m.merchant_id] === today;
+    const st = done ? '✓ Bugun eslatildi' : (kind === 'prime' ? '⭐ Prime ' : '') + (d > 0 ? `${d} kunda tugaydi · ${dstr(date)}` : d === 0 ? 'Bugun tugaydi' : `${-d} kun oldin tugagan`);
+    const txt = remText(it), sms = `sms:+${m.phone}?&body=${encodeURIComponent(txt)}`, tg = `https://t.me/share/url?url=${encodeURIComponent(SITE)}&text=${encodeURIComponent(txt)}`;
+    return `<li class="${done ? 'done' : ''}"><div class="rt1"><b>${esc(m.shop || 'Nomsiz')}</b><a href="tel:+${esc(m.phone)}" style="font-size:13px;color:var(--mut)">${esc(phoneFmt(m.phone))}</a></div>
+      <div class="rt2">${st}</div>
+      <div class="rbtn"><a class="tg" href="${tg}" target="_blank" rel="noopener" data-rm="${esc(m.merchant_id)}">Telegram</a><a href="${sms}" data-rm="${esc(m.merchant_id)}">SMS</a><button type="button" data-rc="${i}" data-rm="${esc(m.merchant_id)}">Nusxalash</button></div></li>`;
+  }).join('');
+  $('remL').onclick = e => {
+    const b = e.target.closest('[data-rm]'); if (!b) return;
+    if (b.dataset.rc != null) copy(remText(items[+b.dataset.rc]), 'Xabar nusxalandi. Telegram ga qoʻying');
+    remMark(b.dataset.rm); setTimeout(renderRem, 300);
+  };
+}
+$('remH').onclick = () => { $('rem').classList.toggle('shut'); localStorage.setItem('mbRemShut', $('rem').classList.contains('shut') ? '1' : ''); };
+if (localStorage.getItem('mbRemShut')) $('rem').classList.add('shut');
 
 /* ---------- oyna ---------- */
 function openSheet(html) { $('sh').innerHTML = html; $('ov').hidden = false; }
