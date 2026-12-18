@@ -72,7 +72,6 @@ const priceLine = (pl, pre) => (pl || []).map((p, i) => `${pre}${PLAN_UZ[i] || p
 function remItems() {
   const out = [];
   rows.forEach(m => {
-    if (m.merchant_id === me.id) return;
     const d = daysLeft(m.paid_until);
     if (m.paid_until && d <= 3 && d >= -30) out.push({ m, kind: 'main', d, date: m.paid_until });
     else if (m.prime_until) { const pd = daysLeft(m.prime_until); if (pd <= 3 && pd >= -7) out.push({ m, kind: 'prime', d: pd, date: m.prime_until }); }
