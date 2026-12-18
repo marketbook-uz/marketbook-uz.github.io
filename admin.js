@@ -11,6 +11,8 @@ const daysLeft = s => s ? Math.round((new Date(s) - new Date(tashToday())) / 864
 const phoneFmt = d => { d = String(d || ''); return d.length === 12 ? `+${d.slice(0, 3)} ${d.slice(3, 5)} ${d.slice(5, 8)} ${d.slice(8, 10)} ${d.slice(10)}` : (d ? '+' + d : ''); };
 const status = m => { const d = daysLeft(m.paid_until); return d < 0 ? 'end' : 'ok'; };
 const ST = { ok: 'Faol', end: 'Tugagan' };
+// Prime holati: 'p' faol, 'psoon' 7 kun ichida tugaydi, 'pend' tugagan, '' hech qachon boʻlmagan
+const pstat = m => { if (!m.prime_until) return ''; const d = daysLeft(m.prime_until); return d < 0 ? 'pend' : d <= 7 ? 'psoon' : 'p'; };
 const APPS = CFG.apps || [];
 const appName = a => !a ? 'Tayyor emas' : (APPS.find(x => x.id === a)?.name || a);
 const genPw = () => { const a = '23456789'; let s = ''; const r = crypto.getRandomValues(new Uint32Array(6)); for (const x of r) s += a[x % a.length]; return s; };
@@ -39,17 +41,23 @@ async function load() {
   render();
 }
 function render() {
-  const c = { ok: 0, end: 0, soon: 0 };
-  rows.forEach(m => { c[status(m)]++; const d = daysLeft(m.paid_until); if (d >= 0 && d <= 7) c.soon++; });
+  const c = { ok: 0, end: 0, soon: 0, p: 0, psoon: 0, pend: 0 };
+  rows.forEach(m => { c[status(m)]++; const d = daysLeft(m.paid_until); if (d >= 0 && d <= 7) c.soon++; const ps = pstat(m); if (ps) c[ps]++; if (ps === 'psoon') c.p++; });
   $('nAll').textContent = rows.length; $('nOk').textContent = c.ok; $('nSoon').textContent = c.soon; $('nEnd').textContent = c.end;
+  $('pOk').textContent = c.p; $('pSoon').textContent = c.psoon; $('pEnd').textContent = c.pend;
   const q = $('q').value.trim().toLowerCase(), qd = q.replace(/\D/g, '');
   let list = rows.filter(m => !q || (m.shop || '').toLowerCase().includes(q) || (qd && (m.phone || '').includes(qd)));
   if (filt === 'soon') list = list.filter(m => { const d = daysLeft(m.paid_until); return d >= 0 && d <= 7; });
+  else if (filt === 'p') list = list.filter(m => ['p', 'psoon'].includes(pstat(m)));
+  else if (filt === 'psoon' || filt === 'pend') list = list.filter(m => pstat(m) === filt);
   else if (filt !== 'all') list = list.filter(m => status(m) === filt);
-  list.sort((a, b) => String(a.paid_until).localeCompare(String(b.paid_until)));
+  if (filt[0] === 'p') list.sort((a, b) => String(a.prime_until).localeCompare(String(b.prime_until)));
+  else list.sort((a, b) => (pstat(b) === 'psoon') - (pstat(a) === 'psoon') || String(a.paid_until).localeCompare(String(b.paid_until)));
   $('list').innerHTML = list.length ? list.map(m => {
     const s = status(m), d = daysLeft(m.paid_until), mine = m.merchant_id === me.id;
-    return `<li class="row" data-m="${esc(m.merchant_id)}"><div class="who"><b>${m.prime_until && daysLeft(m.prime_until) >= 0 ? '⭐ ' : ''}${esc(m.shop || 'Nomsiz')}${mine ? ' (siz)' : ''}</b><span class="s">${esc(phoneFmt(m.phone))}</span><span class="s" style="display:block">Ilova: ${m.app ? esc(appName(m.app)) : '<b style="color:var(--acc)">tayyor emas</b>'}</span></div>
+    const ps = pstat(m), pd = daysLeft(m.prime_until);
+    const pb = ps === 'p' ? `<span class="pbadge">⭐ Prime · ${dstr(m.prime_until)} gacha</span>` : ps === 'psoon' ? `<span class="pbadge soon">⭐ Prime ${pd ? pd + ' kunda' : 'bugun'} tugaydi · ${dstr(m.prime_until)}</span>` : ps === 'pend' ? `<span class="pbadge end">⭐ Prime ${dstr(m.prime_until)} da tugagan</span>` : '';
+    return `<li class="row${ps === 'p' || ps === 'psoon' ? ' prime' : ''}" data-m="${esc(m.merchant_id)}"><div class="who"><b>${ps === 'p' || ps === 'psoon' ? '⭐ ' : ''}${esc(m.shop || 'Nomsiz')}${mine ? ' (siz)' : ''}</b><span class="s">${esc(phoneFmt(m.phone))}</span><span class="s" style="display:block">Ilova: ${m.app ? esc(appName(m.app)) : '<b style="color:var(--acc)">tayyor emas</b>'}</span>${pb}</div>
       <div class="rt"><span class="st ${s}">${ST[s]}</span><div>${dstr(m.paid_until)}</div><div>${d >= 0 ? d + ' kun qoldi' : -d + ' kun oldin tugagan'}</div></div></li>`;
   }).join('') : `<li class="empty">${rows.length ? 'Topilmadi' : 'Hali hisob yoʻq. «+ Hisob ochish» ni bosing'}</li>`;
 }
@@ -195,7 +203,9 @@ async function sendText(m, first) {
 $('list').addEventListener('click', e => { const r = e.target.closest('[data-m]'); if (r) merchantSheet(r.dataset.m); });
 $('q').addEventListener('input', render);
 $('add').onclick = addForm;
-$('filt').addEventListener('click', e => { const b = e.target.closest('[data-f]'); if (!b) return; filt = b.dataset.f; $('filt').querySelectorAll('button').forEach(x => x.classList.toggle('on', x === b)); render(); });
+function setFilt(f) { filt = f; document.querySelectorAll('#filt [data-f],#pstats [data-f]').forEach(x => x.classList.toggle('on', x.dataset.f === f && !(x.closest('#pstats') && f === 'all'))); render(); }
+$('filt').addEventListener('click', e => { const b = e.target.closest('[data-f]'); if (b) setFilt(b.dataset.f); });
+$('pstats').addEventListener('click', e => { const b = e.target.closest('[data-f]'); if (b) { setFilt(filt === b.dataset.f ? 'all' : b.dataset.f); if (filt !== 'all') $('filt').querySelector(`[data-f="${filt}"]`)?.scrollIntoView({ inline: 'center', block: 'nearest' }); } });
 
 /* ---------- kirish ---------- */
 const phoneEmail = ph => { let d = String(ph || '').replace(/\D/g, ''); if (d.length === 9) d = '998' + d; return d.length === 12 ? d + '@' + (CFG.emailDomain || 'users.bozordaftari.app') : null; };

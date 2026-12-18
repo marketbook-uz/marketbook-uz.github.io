@@ -12,7 +12,7 @@
 <meta name="apple-mobile-web-app-title" content="MarketBook Admin">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Roboto:wght@400;500;600&family=Roboto+Condensed:wght@700;800&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="style.css?v=13">
+<link rel="stylesheet" href="style.css?v=14">
 <style>
   header.adm{background:var(--ink);color:var(--bg)}
   .stats{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;padding:14px 16px 20px}
@@ -33,8 +33,18 @@
   .ttlrow{display:flex;justify-content:space-between;align-items:center;gap:10px;padding-top:18px}
   .ttlrow h1{font-size:26px}
   .ttlrow a,.ttlrow button{color:inherit;background:rgba(127,127,127,.22);border:0;border-radius:10px;padding:0 12px;min-height:40px;font-size:14px;display:inline-flex;align-items:center;text-decoration:none}
+  .pstats{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;padding:0 16px 20px;margin-top:-10px}
+  .pstats button{display:block;min-height:0;background:color-mix(in srgb,#f0b400 22%,transparent);border:1px solid color-mix(in srgb,#f0b400 55%,transparent);color:inherit;border-radius:12px;padding:8px 6px;text-align:center}
+  .pstats button.on{background:#f0b400;color:#111;border-color:#f0b400}
+  .pstats b{display:block;font:800 24px "Roboto Condensed",sans-serif}.pstats span{font-size:12px;opacity:.9}
+  .filt button.pf{border-color:color-mix(in srgb,#f0b400 60%,transparent)}
+  .filt button.pf.on{background:#f0b400;color:#111;border-color:#f0b400}
+  .row.prime{background:color-mix(in srgb,#f0b400 9%,transparent);border-left:4px solid #f0b400;padding-left:10px;border-radius:4px}
+  .pbadge{display:inline-block;margin-top:4px;font-size:12px;font-weight:700;border-radius:99px;padding:2px 9px;background:color-mix(in srgb,#f0b400 25%,transparent);color:light-dark(#7a5600,#f5c842)}
+  .pbadge.soon{background:color-mix(in srgb,var(--acc) 18%,transparent);color:var(--acc)}
+  .pbadge.end{background:color-mix(in srgb,var(--mut) 18%,transparent);color:var(--mut)}
   .filt{display:flex;gap:6px;overflow-x:auto;margin-bottom:10px}
-  .filt button{min-height:38px;padding:6px 12px;font-size:14px;white-space:nowrap}
+  .filt button{flex:none;min-height:38px;padding:6px 12px;font-size:14px;white-space:nowrap}
   .filt button.on{background:var(--ink);color:var(--bg);border-color:var(--ink)}
   #ov[hidden],#auth[hidden],#adm[hidden],#deny[hidden]{display:none}
 </style>
@@ -71,6 +81,11 @@
     <div><b id="nSoon">0</b><span>Tez tugaydi</span></div>
     <div><b id="nEnd">0</b><span>Tugagan</span></div>
   </div>
+  <div class="wrap pstats" id="pstats">
+    <button type="button" data-f="p"><b id="pOk">0</b><span>⭐ Prime faol</span></button>
+    <button type="button" data-f="psoon"><b id="pSoon">0</b><span>⭐ Tez tugaydi</span></button>
+    <button type="button" data-f="pend"><b id="pEnd">0</b><span>⭐ Tugagan</span></button>
+  </div>
 </header>
 <main class="wrap">
   <div class="bar"><input id="q" type="search" placeholder="Raqam yoki doʻkon nomi" aria-label="Qidirish"><button id="add" class="pri">+ Hisob ochish</button></div>
@@ -79,6 +94,9 @@
     <button data-f="soon">Tez tugaydi</button>
     <button data-f="ok">Faol</button>
     <button data-f="end">Tugagan</button>
+    <button data-f="p" class="pf">⭐ Prime</button>
+    <button data-f="psoon" class="pf">⭐ Tez tugaydi</button>
+    <button data-f="pend" class="pf">⭐ Tugagan</button>
   </div>
   <ul id="list"><li class="empty">Yuklanmoqda…</li></ul>
 </main>
@@ -89,6 +107,6 @@
 
 <script src="config.js"></script>
 <script src="vendor/supabase-2.120.0.js"></script>
-<script src="admin.js?v=13"></script>
+<script src="admin.js?v=14"></script>
 </body>
 </html>
