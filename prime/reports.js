@@ -107,11 +107,12 @@
 
     const items = group(cur.map(e => ({ ...e, item: e.item || t.noItem })), 'item');
     const byQty = [...items].sort((a, b) => b.qty - a.qty || b.amount - a.amount);
-    const top = byQty.slice(0, 5), low = byQty.length > 1 ? [...byQty].reverse().slice(0, Math.min(5, byQty.length - 1 || 1)) : [];
+    const split = a => { const n = Math.min(5, Math.ceil(a.length / 2)); return [a.slice(0, n), a.slice(n).reverse().slice(0, 5)]; };
+    const [top, low] = split(byQty);
     const soldNames = new Set(items.map(i => i.name));
     const notSold = (opts.catalog || []).filter(n => !soldNames.has(n));
     const who = group(cur.filter(e => e.who), 'who').sort((a, b) => b.amount - a.amount);
-    const whoTop = who.slice(0, 5), whoLow = who.length > 1 ? [...who].reverse().slice(0, Math.min(5, who.length - 1)) : [];
+    const [whoTop, whoLow] = split(who);
     const qtyLabel = r => `${fmt(r.qty)} ${t.pcs}${r.amount ? ' · ' + short(r.amount, t) : ''}`;
 
     el.innerHTML = `<div class="prx">
