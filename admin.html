@@ -50,6 +50,9 @@
   .remh{all:unset;box-sizing:border-box;width:100%;display:flex;align-items:center;gap:8px;min-height:44px;cursor:pointer;font-weight:700;font-size:16px}
   .remh span{flex:1}.remh b{background:var(--acc);color:#fff;border-radius:99px;min-width:26px;text-align:center;padding:2px 8px;font-size:14px}.remh i{font-style:normal;opacity:.6}
   .rem.shut .remp,.rem.shut ul{display:none}.rem.shut .remh i{transform:rotate(-90deg)}
+  .remr{font-size:14px;margin:0 0 6px;display:flex;align-items:center;gap:6px;flex-wrap:wrap}.remr small{color:var(--mut)}
+  .remr button{min-height:30px;padding:0 10px;font-size:13px;margin-left:auto}
+  .rem.shut .remr{display:none}
   .remp{margin:0 0 8px;font-size:13px;color:var(--mut)}
   .rem ul{list-style:none;margin:0;padding:0}
   .rem li{border-top:1px solid color-mix(in srgb,var(--mut) 25%,transparent);padding:10px 0}
@@ -103,6 +106,7 @@
 <main class="wrap">
   <section class="rem" id="rem" hidden>
     <button type="button" class="remh" id="remH"><span>⏰ Toʻlov eslatmasi</span><b id="remN">0</b><i id="remA">▾</i></button>
+    <div class="remr" id="remR"></div>
     <p class="remp">Muddati 3 kun ichida tugaydigan yoki yaqinda tugaganlar. Tugmani bosing — tayyor xabar ochiladi.</p>
     <ul id="remL"></ul>
   </section>
@@ -125,6 +129,6 @@
 
 <script src="config.js"></script>
 <script src="vendor/supabase-2.120.0.js"></script>
-<script src="admin.js?v=17"></script>
+<script src="admin.js?v=18"></script>
 </body>
 </html>

@@ -68,7 +68,33 @@ const REM_KEY = 'mbRemind';
 const remGet = () => { try { return JSON.parse(localStorage.getItem(REM_KEY) || '{}'); } catch { return {}; } };
 const remMark = id => { const r = remGet(); r[id] = tashToday(); localStorage.setItem(REM_KEY, JSON.stringify(r)); };
 const PLAN_UZ = ['2 oylik', '6 oylik', '1 yillik'];
-const priceLine = (pl, pre) => (pl || []).map((p, i) => `${pre}${PLAN_UZ[i] || p.name} — ${p.price}`).join('\n');
+/* dollar kursi: avval Markaziy bank (cbu.uz), boʻlmasa zaxira manbalar; kuniga bir marta yangilanadi */
+const RATE_KEY = 'mbUsdRate';
+let rate = (() => { try { return JSON.parse(localStorage.getItem(RATE_KEY) || 'null'); } catch { return null; } })();
+const fmtSom = n => Math.round(n).toString().replace(/\B(?=(\d{3})+(?!\d))/g, ' ');
+const usdNum = p => parseFloat(String(p).replace(/[^\d.]/g, '')) || 0;
+const toSom = p => rate && rate.v ? fmtSom(Math.round(usdNum(p) * rate.v / 1000) * 1000) + ' soʻm' : '';
+async function loadRate(force) {
+  if (!force && rate && rate.day === tashToday() && !rate.manual) return;
+  if (!force && rate && rate.manual && rate.day === tashToday()) return;
+  const tries = [
+    async () => { const r = await fetch('https://cbu.uz/uz/arkhiv-kursov-valyut/json/USD/'); const a = await r.json(); return { v: +a[0].Rate, src: 'Markaziy bank', date: a[0].Date }; },
+    async () => { const r = await fetch('https://open.er-api.com/v6/latest/USD'); const a = await r.json(); return { v: +a.rates.UZS, src: 'er-api' }; },
+    async () => { const r = await fetch('https://cdn.jsdelivr.net/npm/@fawazahmed0/currency-api@latest/v1/currencies/usd.json'); const a = await r.json(); return { v: +a.usd.uzs, src: 'currency-api' }; }
+  ];
+  for (const t of tries) {
+    try { const x = await t(); if (x.v > 1000 && x.v < 100000) { rate = { ...x, day: tashToday() }; localStorage.setItem(RATE_KEY, JSON.stringify(rate)); renderRem(); return; } } catch { }
+  }
+  renderRem();
+}
+function setRateManual() {
+  const v = prompt('1 $ necha soʻm? (masalan 12650)', rate && rate.v ? Math.round(rate.v) : '');
+  if (v == null) return;
+  const n = parseFloat(String(v).replace(/[^\d.]/g, ''));
+  if (!(n > 1000 && n < 100000)) return toast('Kurs notoʻgʻri');
+  rate = { v: n, src: 'qoʻlda', day: tashToday(), manual: true }; localStorage.setItem(RATE_KEY, JSON.stringify(rate)); renderRem(); toast('Kurs saqlandi');
+}
+const priceLine = (pl, pre) => (pl || []).map((p, i) => { const s = toSom(p.price); return `${pre}${PLAN_UZ[i] || p.name} — ${p.price}${s ? ' (' + s + ')' : ''}`; }).join('\n');
 function remItems() {
   const out = [];
   rows.forEach(m => {
@@ -83,11 +109,16 @@ function remText(it) {
   const what = kind === 'prime' ? `${shop}doʻkoningizning ⭐ Prime (hisobotlar) muddati` : `${shop}doʻkoningizning MarketBook hisobi muddati`;
   const when = d > 0 ? `${dstr(date)} da tugaydi (${d} kun qoldi).` : d === 0 ? `bugun (${dstr(date)}) tugaydi.` : `${dstr(date)} da tugadi.`;
   const after = kind === 'prime' ? 'Uzaytirmasangiz, hisobotlar va ranglar yopiladi, daftaringiz esa ishlayveradi.' : 'Uzaytirmasangiz, ilovaga kirish yopiladi. Yozuvlaringiz saqlanib qoladi.';
-  return `Assalomu alaykum! MarketBook dan yozyapmiz.\n\n${what} ${when}\n${after}\n\nUzaytirish narxlari:\n${priceLine(kind === 'prime' ? CFG.primePlans : CFG.plans, kind === 'prime' ? 'Prime ' : '')}\n\nToʻlov va savollar uchun: ${phoneFmt(String(CFG.phone || '').replace(/\D/g, ''))}\nRahmat!`;
+  const rl = rate && rate.v ? `Bugungi kurs (${dstr(tashToday())}): 1 $ = ${fmtSom(rate.v)} soʻm\n\n` : '';
+  const reg = `Oddiy tarif:\n${priceLine(CFG.plans, '')}`;
+  const pri = `⭐ Prime tarif (hisobotlar, grafiklar, ranglar):\n${priceLine(CFG.primePlans, 'Prime ')}`;
+  return `Assalomu alaykum! MarketBook dan yozyapmiz.\n\n${what} ${when}\n${after}\n\nUzaytirish narxlari:\n${rl}${kind === 'prime' ? pri + '\n\n' + reg : reg + '\n\n' + pri}\n\nToʻlovni dollarda yoki shu kurs boʻyicha soʻmda kartaga qilsangiz boʻladi.\nToʻlov va savollar uchun: ${phoneFmt(String(CFG.phone || '').replace(/\D/g, ''))}\nRahmat!`;
 }
 function renderRem() {
   const items = remItems(), r = remGet(), today = tashToday();
   $('rem').hidden = false;
+  $('remR').innerHTML = rate && rate.v ? `💵 1 $ = <b>${fmtSom(rate.v)}</b> soʻm <small>(${esc(rate.src)}, ${dstr(rate.day)})</small> <button type="button" id="remRB">Oʻzgartirish</button>` : `💵 Kurs yuklanmoqda… <button type="button" id="remRB">Qoʻlda yozish</button>`;
+  $('remRB').onclick = setRateManual;
   if (!items.length) { $('remN').textContent = '0'; $('remL').innerHTML = '<li style="color:var(--ok);font-weight:600">Hozircha hech kim yoʻq ✓ Muddati 3 kun ichida tugaydiganlar shu yerda chiqadi.</li>'; return; }
   const todo = items.filter(it => r[it.m.merchant_id] !== today).length;
   $('remN').textContent = todo || '✓';
@@ -107,6 +138,7 @@ function renderRem() {
 }
 $('remH').onclick = () => { $('rem').classList.toggle('shut'); localStorage.setItem('mbRemShut', $('rem').classList.contains('shut') ? '1' : ''); };
 if (localStorage.getItem('mbRemShut')) $('rem').classList.add('shut');
+loadRate();
 
 /* ---------- oyna ---------- */
 function openSheet(html) { $('sh').innerHTML = html; $('ov').hidden = false; }
