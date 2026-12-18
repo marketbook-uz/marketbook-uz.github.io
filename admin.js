@@ -87,8 +87,8 @@ function remText(it) {
 }
 function renderRem() {
   const items = remItems(), r = remGet(), today = tashToday();
-  $('rem').hidden = !items.length;
-  if (!items.length) return;
+  $('rem').hidden = false;
+  if (!items.length) { $('remN').textContent = '0'; $('remL').innerHTML = '<li style="color:var(--ok);font-weight:600">Hozircha hech kim yoʻq ✓ Muddati 3 kun ichida tugaydiganlar shu yerda chiqadi.</li>'; return; }
   const todo = items.filter(it => r[it.m.merchant_id] !== today).length;
   $('remN').textContent = todo || '✓';
   $('remL').innerHTML = items.map((it, i) => {
