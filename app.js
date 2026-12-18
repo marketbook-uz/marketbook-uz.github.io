@@ -73,7 +73,8 @@ async function checkSub() {
   paidUntil = data?.paid_until || null;
   // app: бўш (null) = илова ҳали тайёр эмас; 'qarz' = шу дафтар; бошқа ном = apps/<ном>/ иловаси
   myApp = data && 'app' in data ? data.app : 'qarz';
-  isPrime = !!data?.prime;
+  primeUntil = data?.prime_until || null;
+  isPrime = !!primeUntil && primeUntil >= today();
   return daysLeft() >= 0;
 }
 function showLock() {
@@ -83,7 +84,7 @@ function showLock() {
   txt('lockContact', CFG.contact || '');
   put('lockPlans', plansHtml());
 }
-let isAdmin = false, myApp = 'qarz', isPrime = false;
+let isAdmin = false, myApp = 'qarz', isPrime = false, primeUntil = null;
 function showBlank() {
   if (chan) { sb.removeChannel(chan); chan = null; }
   closeForm(); $('app').hidden = true; $('auth').hidden = true; $('lock').hidden = true; $('blank').hidden = false;
@@ -503,13 +504,14 @@ function primeReport() {
   if (!isPrime) {
     const pl = CFG.primePlans || [];
     openForm(`<h2>⭐ Prime ҳисоботлар</h2>
+      ${primeUntil ? `<div class="note" style="color:var(--acc)">Prime муддатингиз ${dstr(primeUntil)} куни тугаган. Узайтириш учун қўнғироқ қилинг.</div>` : ''}
       <div class="note">Кунлик, ҳафталик ва ойлик ҳисобот: энг кўп ва энг кам сотилган маҳсулот, кимга кўп ва кимга кам берилгани, кунлар бўйича графиклар.</div>
       ${pl.length ? `<div class="plans">${pl.map(p => `<div class="plan${p.best ? ' best' : ''}">${p.best ? '<span class="tag">Энг фойдали</span>' : ''}<b>${esc(p.name)}</b><span class="pr">${esc(p.price)}</span></div>`).join('')}</div>` : ''}
       ${CFG.phone ? `<a class="paycall" href="tel:${esc(CFG.phone)}">📞 Prime улаш учун қўнғироқ қилиш</a>` : ''}
       <div class="btns"><button type="button" data-cancel>Ёпиш</button></div>`, () => true);
     return;
   }
-  openForm(`<h2>📊 Ҳисобот</h2><div id="prRep"></div><div class="btns"><button type="button" data-cancel>Ёпиш</button></div>`, () => true);
+  openForm(`<h2>📊 Ҳисобот</h2><p style="color:var(--mut);font-size:13px;margin:-6px 0 10px">⭐ Prime: ${dstr(primeUntil)} гача</p><div id="prRep"></div><div class="btns"><button type="button" data-cancel>Ёпиш</button></div>`, () => true);
   window.PrimeReports.render($('prRep'), { events: primeEvents(), catalog: catalog().map(p => p.name), today: today(), lang: LAT ? 'lat' : 'cyr' });
 }
 

@@ -21,7 +21,7 @@ const errMsg = e => {
   if (/short_password/.test(m)) return 'Parol kamida 6 belgi boʻlsin';
   if (/cannot_delete_admin/.test(m)) return 'Admin hisobini oʻchirib boʻlmaydi';
   if (/not_admin/.test(m)) return 'Ruxsat yoʻq';
-  if (/daftar_admin_set_prime|column .*prime/.test(m)) return 'Prime uchun avval yangi SQLni ishga tushiring';
+  if (/daftar_admin_(extend|stop)_prime|prime_until/.test(m)) return 'Prime uchun avval yangi SQLni ishga tushiring';
   if (/function .* does not exist|Could not find the function/i.test(m)) return 'Admin funksiyalari hali oʻrnatilmagan (admin.sql)';
   if (/Failed to fetch|NetworkError|Load failed/i.test(m)) return 'Internet yoʻq. Qayta urinib koʻring';
   return 'Xato: ' + m;
@@ -49,7 +49,7 @@ function render() {
   list.sort((a, b) => String(a.paid_until).localeCompare(String(b.paid_until)));
   $('list').innerHTML = list.length ? list.map(m => {
     const s = status(m), d = daysLeft(m.paid_until), mine = m.merchant_id === me.id;
-    return `<li class="row" data-m="${esc(m.merchant_id)}"><div class="who"><b>${m.prime ? '⭐ ' : ''}${esc(m.shop || 'Nomsiz')}${mine ? ' (siz)' : ''}</b><span class="s">${esc(phoneFmt(m.phone))}</span><span class="s" style="display:block">Ilova: ${m.app ? esc(appName(m.app)) : '<b style="color:var(--acc)">tayyor emas</b>'}</span></div>
+    return `<li class="row" data-m="${esc(m.merchant_id)}"><div class="who"><b>${m.prime_until && daysLeft(m.prime_until) >= 0 ? '⭐ ' : ''}${esc(m.shop || 'Nomsiz')}${mine ? ' (siz)' : ''}</b><span class="s">${esc(phoneFmt(m.phone))}</span><span class="s" style="display:block">Ilova: ${m.app ? esc(appName(m.app)) : '<b style="color:var(--acc)">tayyor emas</b>'}</span></div>
       <div class="rt"><span class="st ${s}">${ST[s]}</span><div>${dstr(m.paid_until)}</div><div>${d >= 0 ? d + ' kun qoldi' : -d + ' kun oldin tugagan'}</div></div></li>`;
   }).join('') : `<li class="empty">${rows.length ? 'Topilmadi' : 'Hali hisob yoʻq. «+ Hisob ochish» ni bosing'}</li>`;
 }
@@ -95,7 +95,7 @@ function addForm() {
 
 function merchantSheet(id) {
   const m = rows.find(r => r.merchant_id === id); if (!m) return;
-  const s = status(m), d = daysLeft(m.paid_until), pl = CFG.plans || [];
+  const s = status(m), d = daysLeft(m.paid_until), pl = CFG.plans || [], ppl = CFG.primePlans || [], pd = m.prime_until ? daysLeft(m.prime_until) : -1;
   const months = [2, 6, 12];
   openSheet(`<h2>${esc(m.shop || 'Nomsiz')}</h2>
     <div class="kv">Telefon: <a href="tel:+${esc(m.phone)}">${esc(phoneFmt(m.phone))}</a>
@@ -106,7 +106,9 @@ Ochilgan: ${dstr(m.created_at)}${m.last_sign_in_at ? '\nOxirgi kirish: ' + dstr(
     <div class="ext">${months.map((n, i) => `<button type="button" class="${i === 2 ? 'acc' : ''}" data-ext="${n}">+${n === 12 ? '1 yil' : n + ' oy'}<small>${esc(pl[i]?.price || '')}</small></button>`).join('')}</div>
     ${m.app ? `<button type="button" class="acc" style="width:100%;min-height:54px;font-size:17px;margin:4px 0 6px" id="sSend">📤 Yuborish uchun matn</button>` : `<div class="kv" style="color:var(--mut)">Ilova hali ulanmagan. Tayyor boʻlgach, pastdan tanlab «Ulash»ni bosing, keyin yuborish tugmasi chiqadi.</div>`}
     <h3>⭐ Prime (hisobotlar)</h3>
-    <div class="bar"><span class="kv" style="flex:1;margin:0">${m.prime ? '<b style="color:var(--ok)">Yoqilgan ✓</b>' : 'Oʻchiq'}</span><button type="button" class="${m.prime ? '' : 'pri'}" id="sPrime">${m.prime ? 'Oʻchirish' : 'Prime yoqish'}</button></div>
+    <div class="kv">${pd >= 0 ? `<b style="color:var(--ok)">Prime faol</b>: <b>${dstr(m.prime_until)}</b> gacha (${pd} kun qoldi)` : m.prime_until ? `Prime ${dstr(m.prime_until)} kuni tugagan` : 'Prime yoʻq'}</div>
+    <div class="ext">${months.map((n, i) => `<button type="button" data-pext="${n}">+${n === 12 ? '1 yil' : n + ' oy'} ⭐<small>${esc(ppl[i]?.price || '')}</small></button>`).join('')}</div>
+    ${pd >= 0 ? '<button type="button" id="sPrimeStop" style="width:100%;margin-bottom:6px;color:var(--acc)">Prime\'ni toʻxtatish</button>' : ''}
     <h3>Ilova</h3>
     <div class="bar"><select id="sApp"><option value="">Tayyor emas (boʻsh ekran)</option>${APPS.map(a => `<option value="${esc(a.id)}"${a.id === m.app ? ' selected' : ''}>${esc(a.name)}</option>`).join('')}</select><button type="button" class="pri" id="sAppGo">Ulash</button></div>
     <h3>Sanani oʻzi tanlash</h3>
@@ -124,12 +126,18 @@ Ochilgan: ${dstr(m.created_at)}${m.last_sign_in_at ? '\nOxirgi kirish: ' + dstr(
     if (error) return toast(errMsg(error));
     toast(v ? 'Ilova ulandi: ' + appName(v) : 'Ilova uzildi'); await load(); merchantSheet(id);
   };
-  $('sPrime').onclick = async () => {
-    const on = !m.prime;
-    if (!confirm(`${m.shop || phoneFmt(m.phone)}: Prime ${on ? 'yoqilsinmi' : 'oʻchirilsinmi'}?`)) return;
-    const { error } = await sb.rpc('daftar_admin_set_prime', { p_merchant: id, p_prime: on });
+  $('sh').querySelectorAll('[data-pext]').forEach(b => b.onclick = async () => {
+    const n = +b.dataset.pext, label = 'Prime ' + (n === 12 ? '1 yillik' : n + ' oylik');
+    if (!confirm(`${m.shop || phoneFmt(m.phone)}: ${label} toʻlandimi? Prime muddati uzaytirilsinmi?`)) return;
+    const { data, error } = await sb.rpc('daftar_admin_extend_prime', { p_merchant: id, p_months: n, p_note: `${label} toʻlandi ${dstr(tashToday())}` });
     if (error) return toast(errMsg(error));
-    toast(on ? 'Prime yoqildi ⭐' : 'Prime oʻchirildi'); await load(); merchantSheet(id);
+    toast(`Prime: ${dstr(data)} gacha ⭐`); await load(); merchantSheet(id);
+  });
+  if ($('sPrimeStop')) $('sPrimeStop').onclick = async () => {
+    if (!confirm(`${m.shop || phoneFmt(m.phone)}: Prime toʻxtatilsinmi? (Asosiy muddat oʻzgarmaydi)`)) return;
+    const { error } = await sb.rpc('daftar_admin_stop_prime', { p_merchant: id });
+    if (error) return toast(errMsg(error));
+    toast('Prime toʻxtatildi'); await load(); merchantSheet(id);
   };
   $('sDel').onclick = async () => {
     if (id === me.id) return toast('Oʻzingizni oʻchira olmaysiz');

@@ -124,17 +124,24 @@ update public.subscriptions set app = 'qarz' where merchant_id = '50272120-3bf3-
 alter table public.records drop constraint if exists records_kind_check;
 alter table public.records add constraint records_kind_check check (kind ~ '^[a-z0-9_]{1,40}$');
 
--- Prime (hisobotlar): har bir mijoz uchun alohida yoqiladi
-alter table public.subscriptions add column if not exists prime boolean not null default false;
+-- Prime (hisobotlar): har bir mijozning oʻz Prime muddati bor (prime_until gacha)
+alter table public.subscriptions add column if not exists prime_until date;
+do $$ begin
+  if exists (select 1 from information_schema.columns where table_schema = 'public' and table_name = 'subscriptions' and column_name = 'prime') then
+    execute 'update public.subscriptions set prime_until = paid_until where prime and prime_until is null';
+    execute 'alter table public.subscriptions drop column prime';
+  end if;
+end $$;
+drop function if exists public.daftar_admin_set_prime(uuid, boolean);
 
 drop function if exists public.daftar_admin_list();
 create or replace function public.daftar_admin_list()
-returns table (merchant_id uuid, phone text, shop text, paid_until date, note text, app text, prime boolean, created_at timestamptz, last_sign_in_at timestamptz)
+returns table (merchant_id uuid, phone text, shop text, paid_until date, note text, app text, prime_until date, created_at timestamptz, last_sign_in_at timestamptz)
 language plpgsql stable security definer set search_path = public as $$
 begin
   if not public.daftar_is_admin() then raise exception 'not_admin'; end if;
   return query
-    select s.merchant_id, s.phone, s.shop, s.paid_until, s.note, s.app, s.prime, s.created_at, u.last_sign_in_at
+    select s.merchant_id, s.phone, s.shop, s.paid_until, s.note, s.app, s.prime_until, s.created_at, u.last_sign_in_at
     from public.subscriptions s left join auth.users u on u.id = s.merchant_id
     order by s.paid_until, s.created_at;
 end $$;
@@ -165,12 +172,31 @@ grant execute on function public.daftar_admin_list() to authenticated;
 grant execute on function public.daftar_admin_set_app(uuid, text) to authenticated;
 grant execute on function public.daftar_admin_delete(uuid) to authenticated;
 
--- Prime yoqish / o'chirish
-create or replace function public.daftar_admin_set_prime(p_merchant uuid, p_prime boolean) returns void
+-- Prime toʻlovi: Prime muddatini N oyga uzaytiradi (asosiy muddat ham kamida shu kungacha boʻladi)
+create or replace function public.daftar_admin_extend_prime(p_merchant uuid, p_months int, p_note text default null) returns date
+language plpgsql security definer set search_path = public as $$
+declare d date;
+begin
+  if not public.daftar_is_admin() then raise exception 'not_admin'; end if;
+  if p_months is null or p_months < 1 or p_months > 60 then raise exception 'bad_months'; end if;
+  update public.subscriptions
+     set prime_until = (greatest(coalesce(prime_until, public.daftar_today()), public.daftar_today()) + make_interval(months => p_months))::date,
+         note = coalesce(p_note, note)
+   where merchant_id = p_merchant
+  returning prime_until into d;
+  update public.subscriptions set paid_until = greatest(paid_until, d) where merchant_id = p_merchant;
+  return d;
+end $$;
+
+-- Prime'ni toʻxtatish (asosiy muddat oʻzgarmaydi)
+create or replace function public.daftar_admin_stop_prime(p_merchant uuid) returns void
 language plpgsql security definer set search_path = public as $$
 begin
   if not public.daftar_is_admin() then raise exception 'not_admin'; end if;
-  update public.subscriptions set prime = coalesce(p_prime, false) where merchant_id = p_merchant;
+  update public.subscriptions set prime_until = null where merchant_id = p_merchant;
 end $$;
-revoke all on function public.daftar_admin_set_prime(uuid, boolean) from public, anon;
-grant execute on function public.daftar_admin_set_prime(uuid, boolean) to authenticated;
+
+revoke all on function public.daftar_admin_extend_prime(uuid, int, text) from public, anon;
+revoke all on function public.daftar_admin_stop_prime(uuid) from public, anon;
+grant execute on function public.daftar_admin_extend_prime(uuid, int, text) to authenticated;
+grant execute on function public.daftar_admin_stop_prime(uuid) to authenticated;
