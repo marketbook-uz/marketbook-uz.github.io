@@ -14,7 +14,7 @@
 <meta name="apple-mobile-web-app-title" content="MarketBook">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Roboto:wght@400;500;600&family=Roboto+Condensed:wght@700;800&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="style.css?v=10">
+<link rel="stylesheet" href="style.css?v=11">
 </head>
 <body>
 
@@ -67,7 +67,7 @@
     <div class="lbl">Мижозларнинг жами қарзи</div>
     <div class="big" id="total">0<small>сўм</small></div>
     <div id="meta">Маълумот юкланмоқда…</div>
-    <button id="endDay" class="eod" type="button">Кунни тугатиш</button>
+    <div class="eodrow"><button id="endDay" class="eod" type="button">Кунни тугатиш</button><button id="primeBtn" class="eod" type="button">📊 Ҳисобот</button></div>
   </div>
 </header>
 <nav class="wrap" id="tabs">
@@ -96,6 +96,7 @@
 
 <script src="config.js"></script>
 <script src="vendor/supabase-2.120.0.js"></script>
-<script src="app.js?v=10"></script>
+<script src="prime/reports.js?v=11"></script>
+<script src="app.js?v=11"></script>
 </body>
 </html>
