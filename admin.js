@@ -106,7 +106,8 @@ function remItems() {
 }
 function remText(it) {
   const { m, kind, d, date } = it, shop = m.shop ? `«${m.shop}» ` : '';
-  const what = kind === 'prime' ? `${shop}doʻkoningizning ⭐ Prime (hisobotlar) muddati` : `${shop}doʻkoningizning MarketBook hisobi muddati`;
+  const dk = shop ? `${shop}doʻkoningizning` : 'Doʻkoningizning';
+  const what = kind === 'prime' ? `${dk} ⭐ Prime (hisobotlar) muddati` : `${dk} MarketBook hisobi muddati`;
   const when = d > 0 ? `${dstr(date)} da tugaydi (${d} kun qoldi).` : d === 0 ? `bugun (${dstr(date)}) tugaydi.` : `${dstr(date)} da tugadi.`;
   const after = kind === 'prime' ? 'Uzaytirmasangiz, hisobotlar va ranglar yopiladi, daftaringiz esa ishlayveradi.' : 'Uzaytirmasangiz, ilovaga kirish yopiladi. Yozuvlaringiz saqlanib qoladi.';
   const rl = rate && rate.v ? `Bugungi kurs (${dstr(tashToday())}): 1 $ = ${fmtSom(rate.v)} soʻm\n\n` : '';
