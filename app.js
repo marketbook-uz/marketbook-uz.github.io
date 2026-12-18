@@ -75,6 +75,7 @@ async function checkSub() {
   myApp = data && 'app' in data ? data.app : 'qarz';
   primeUntil = data?.prime_until || null;
   isPrime = !!primeUntil && primeUntil >= today();
+  applyColor();
   return daysLeft() >= 0;
 }
 function showLock() {
@@ -85,6 +86,13 @@ function showLock() {
   put('lockPlans', plansHtml());
 }
 let isAdmin = false, myApp = 'qarz', isPrime = false, primeUntil = null;
+const COLORS = [['', 'Апельсин', '#ff4a1c'], ['bordo', 'Бордо', '#8e1b3a'], ['kok', 'Кўк', '#1f5fd1'], ['binafsha', 'Бинафша', '#6a3bc9'], ['qora', 'Қора', '#111111'], ['oq', 'Оқ', '#ffffff']];
+function applyColor() {
+  const c = isPrime ? (me?.user_metadata?.color || '') : '';
+  const col = COLORS.find(x => x[0] === c) || COLORS[0];
+  if (col[0]) document.documentElement.dataset.col = col[0]; else delete document.documentElement.dataset.col;
+  document.querySelector('meta[name=theme-color]')?.setAttribute('content', col[2]);
+}
 function showBlank() {
   if (chan) { sb.removeChannel(chan); chan = null; }
   closeForm(); $('app').hidden = true; $('auth').hidden = true; $('lock').hidden = true; $('blank').hidden = false;
@@ -226,6 +234,9 @@ function renderSettings() {
     ${isAdmin ? '<a class="paycall" style="background:var(--ink);color:var(--bg)" href="admin.html">Админ панели: мижозлар ва муддатлар</a>' : ''}
     <h3>Тарифлар</h3>
     ${plansHtml()}
+
+    <h3>⭐ Ранг ${isPrime ? '' : '<span style="color:var(--mut);font-size:13px;font-weight:500">· Prime\'да</span>'}</h3>
+    <div class="cols${isPrime ? '' : ' lock'}">${COLORS.map(([id, n, hex]) => `<button type="button" data-col="${id}" class="${isPrime && (m.color || '') === id ? 'on' : ''}"><i style="background:${hex}"></i>${n}</button>`).join('')}</div>
 
     <h3>Ёзув</h3>
     <div class="scr"><button data-scr="cyr" class="${LAT ? '' : 'on'}">Кирилл</button><button data-scr="lat" class="${LAT ? 'on' : ''}">${esc('Lotin')}</button></div>
@@ -505,7 +516,7 @@ function primeReport() {
     const pl = CFG.primePlans || [];
     openForm(`<h2>⭐ Prime ҳисоботлар</h2>
       ${primeUntil ? `<div class="note" style="color:var(--acc)">Prime муддатингиз ${dstr(primeUntil)} куни тугаган. Узайтириш учун қўнғироқ қилинг.</div>` : ''}
-      <div class="note">Кунлик, ҳафталик ва ойлик ҳисобот: энг кўп ва энг кам сотилган маҳсулот, кимга кўп ва кимга кам берилгани, кунлар бўйича графиклар.</div>
+      <div class="note">Кунлик, ҳафталик ва ойлик ҳисобот: энг кўп ва энг кам сотилган маҳсулот, кимга кўп ва кимга кам берилгани, кунлар бўйича графиклар. Иловага ўзингиз ёқтирган рангни танлаш.</div>
       ${pl.length ? `<div class="plans">${pl.map(p => `<div class="plan${p.best ? ' best' : ''}">${p.best ? '<span class="tag">Энг фойдали</span>' : ''}<b>${esc(p.name)}</b><span class="pr">${esc(p.price)}</span></div>`).join('')}</div>` : ''}
       ${CFG.phone ? `<a class="paycall" href="tel:${esc(CFG.phone)}">📞 Prime улаш учун қўнғироқ қилиш</a>` : ''}
       <div class="btns"><button type="button" data-cancel>Ёпиш</button></div>`, () => true);
@@ -645,6 +656,12 @@ $('v-settings').addEventListener('click', e => {
   const t = e.target.closest('button,[data-pe]'); if (!t) return;
   if (t.id === 'saveShop') { const shop = $('shopName').value.trim(); sb.auth.updateUser({ data: { shop } }).then(({ data, error }) => { if (error) return err(error); me = data.user; setShopName(); toast('Сақланди'); }); }
   else if (t.dataset.scr) { const v = t.dataset.scr; try { localStorage.setItem('daftar-script', v); } catch (x) {} sb.auth.updateUser({ data: { script: v } }).finally(() => location.reload()); }
+  else if (t.dataset.col !== undefined) {
+    if (!isPrime) return primeReport();
+    const color = t.dataset.col;
+    me = { ...me, user_metadata: { ...(me.user_metadata || {}), color } }; applyColor(); render();
+    sb.auth.updateUser({ data: { color } }).then(({ data, error }) => { if (error) return err(error); me = data.user; toast('Ранг сақланди'); });
+  }
   else if (t.dataset.pe) productForm(t.dataset.pe);
   else if (t.id === 'addP') productForm();
   else if (t.id === 'expBtn') exportData();
@@ -733,6 +750,7 @@ async function startApp(user) {
   catch (e) { $('warn').hidden = false; txt('warn', 'Маълумотларни юклаб бўлмади: ' + u(e.message || e) + '. Саҳифани янгиланг.'); }
 }
 function stopApp() {
+  delete document.documentElement.dataset.col;
   if (chan) { sb.removeChannel(chan); chan = null; }
   me = null; clients = {}; txs = {}; stock = {}; needs = {}; products = {}; loaded = false;
   closeForm(); $('app').hidden = true; $('lock').hidden = true; $('blank').hidden = true; $('auth').hidden = false; setAuthMode('in'); paidUntil = null;
