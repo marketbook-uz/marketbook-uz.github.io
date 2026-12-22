@@ -731,6 +731,20 @@ $('aForm').addEventListener('submit', async e => {
   finally { $('aGo').disabled = false; }
 });
 
+function remindSub() {
+  // Обуна тугашига 7 кун ёки камроқ қолганда, ҳар киришда эслатади (фақат эслатма, ёпса бўлади).
+  const dl = daysLeft();
+  if (!paidUntil || dl < 0 || dl > 7) return;
+  const end = Date.parse(paidUntil + 'T00:00:00+05:00') + 864e5, ms = Math.max(0, end - Date.now());
+  const d = Math.floor(ms / 864e5), h = Math.floor(ms % 864e5 / 36e5);
+  const left = (d ? d + ' кун ' : '') + h + ' соат';
+  const pp = CFG.primePlans || [];
+  const prime = pp.length ? `<h3 style="margin:16px 0 8px">⭐ Prime тарифлари</h3><div class="plans">${pp.map(x => `<div class="plan${x.best ? ' best' : ''}">${x.best ? '<span class="tag">Энг фойдали</span>' : ''}<b>${esc(x.name)}</b><span class="pr">${esc(x.price)}</span><span class="s">${esc(x.note || '')}</span></div>`).join('')}</div>` : '';
+  openForm(`<h2>⏳ Обуна муддати тугаяпти</h2><p style="font-size:17px">Ойлик муддатингизга <b>${left}</b> қолди (${dstr(paidUntil)} гача).</p>
+    <p class="s" style="color:var(--mut)">Муддат тугагач дафтар ёпилади, лекин маълумотларингиз ўчмайди. Тўлаб, ишни тўхтатмасдан давом эттиринг.</p>
+    <h3 style="margin:14px 0 8px">Тарифлар</h3>${plansHtml()}${prime}
+    <div class="btns"><button type="button" data-cancel>Кейинроқ тўлаш</button></div>`, () => {});
+}
 function setShopName() { $('shopTitle').textContent = me?.user_metadata?.shop || 'MarketBook'; }
 async function startApp(user) {
   if (me && me.id === user.id) { me = user; setShopName(); return; }
@@ -744,7 +758,7 @@ async function startApp(user) {
   catch (e) { $('auth').hidden = false; txt('aErr', 'Уланиб бўлмади: ' + u(e.message || e) + '. Интернетни текширинг.'); me = null; return; }
   if (!myApp) return showBlank();
   if (myApp !== 'qarz') { location.replace('apps/' + encodeURIComponent(myApp) + '/'); return; }
-  $('app').hidden = false; render();
+  $('app').hidden = false; render(); remindSub();
   try { sb.rpc('daftar_is_admin').then(({ data }) => { isAdmin = data === true; if (view === 'settings') render(); }, () => {}); } catch (e) {}
   try { await loadAll(); render(); listen(); }
   catch (e) { $('warn').hidden = false; txt('warn', 'Маълумотларни юклаб бўлмади: ' + u(e.message || e) + '. Саҳифани янгиланг.'); }
