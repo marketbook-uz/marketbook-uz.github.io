@@ -299,7 +299,7 @@ $('aForm').onsubmit = async e => {
   } catch (x) { $('aErr').textContent = errMsg(x); }
   $('aGo').disabled = false;
 };
-const signOut = () => sb.auth.signOut();
+const signOut = () => sb.auth.signOut({ scope: 'local' });
 $('out').onclick = signOut; $('denyOut').onclick = signOut;
 
 async function start(user) {

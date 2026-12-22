@@ -667,7 +667,7 @@ $('v-settings').addEventListener('click', e => {
   else if (t.id === 'expBtn') exportData();
   else if (t.id === 'impBtn') $('impFile').click();
   else if (t.id === 'pwBtn') passwordForm();
-  else if (t.id === 'outBtn') confirmDel('Дафтардан чиқасизми? Маълумотлар ўчмайди, қайта кирсангиз ҳаммаси жойида бўлади.', () => sb.auth.signOut(), 'Чиқиш');
+  else if (t.id === 'outBtn') confirmDel('Дафтардан чиқасизми? Маълумотлар ўчмайди, қайта кирсангиз ҳаммаси жойида бўлади.', () => sb.auth.signOut({ scope: 'local' }), 'Чиқиш');
 });
 $('v-settings').addEventListener('change', e => { if (e.target.id === 'impFile' && e.target.files[0]) { importData(e.target.files[0]); e.target.value = ''; } });
 $('addC').onclick = () => clientForm();
@@ -756,8 +756,8 @@ function stopApp() {
   closeForm(); $('app').hidden = true; $('lock').hidden = true; $('blank').hidden = true; $('auth').hidden = false; setAuthMode('in'); paidUntil = null;
 }
 
-$('lockOut').onclick = () => sb.auth.signOut();
-$('blankOut').onclick = () => sb.auth.signOut();
+$('lockOut').onclick = () => sb.auth.signOut({ scope: 'local' });
+$('blankOut').onclick = () => sb.auth.signOut({ scope: 'local' });
 $('blankRe').onclick = () => $('lockRe').click();
 $('lockRe').onclick = async () => { const u0 = me; me = null; try { const { data } = await sb.auth.getUser(); await startApp(data?.user || u0); } catch (e) { await startApp(u0); } };
 
