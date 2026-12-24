@@ -154,22 +154,27 @@ function addForm() {
       <label class="f"><span>Doʻkon / ismi</span><input id="nShop" placeholder="Masalan: Axmad, kiyim doʻkoni"></label>
       <span class="f" style="margin-bottom:4px"><span>Toʻlagan tarifi</span></span>
       <div class="ext" id="nPlan">${[2, 6, 12].map((n, i) => `<button type="button" data-pm="${n}" class="${i === 0 ? 'acc' : ''}">${n === 12 ? '1 yil' : n + ' oy'}<small>${esc((CFG.plans || [])[i]?.price || '')}</small></button>`).join('')}</div>
+      <span class="f" style="margin:10px 0 4px"><span>⭐ Prime (hisobotlar bilan)</span></span>
+      <div class="ext" id="nPrime">${[2, 6, 12].map((n, i) => `<button type="button" data-pm="${n}" data-prime="1">${n === 12 ? '1 yil' : n + ' oy'} ⭐<small>${esc((CFG.primePlans || [])[i]?.price || '')}</small></button>`).join('')}</div>
       <div class="aerr" id="nErr" role="alert"></div>
       <div class="g2"><button type="button" data-close>Bekor</button><button type="submit" class="acc" id="nGo">Ochish</button></div>
     </form>`);
   setTimeout(() => $('nPhone').focus(), 50);
-  let months = 2;
-  $('nPlan').addEventListener('click', e => { const b = e.target.closest('[data-pm]'); if (!b) return; months = +b.dataset.pm; $('nPlan').querySelectorAll('button').forEach(x => x.classList.toggle('acc', x === b)); });
+  let months = 2, prime = false;
+  $('fAdd').addEventListener('click', e => { const b = e.target.closest('[data-pm]'); if (!b) return; months = +b.dataset.pm; prime = !!b.dataset.prime; $('fAdd').querySelectorAll('[data-pm]').forEach(x => x.classList.toggle('acc', x === b)); });
   $('fAdd').onsubmit = async e => {
     e.preventDefault();
     const phone = $('nPhone').value, pw = genPw() + genPw(), shop = $('nShop').value.trim();
-    const label = months === 12 ? '1 yillik' : months + ' oylik';
+    const label = (prime ? 'Prime ' : '') + (months === 12 ? '1 yillik' : months + ' oylik'), note = `${label} toʻlandi ${dstr(tashToday())}`;
     $('nErr').textContent = ''; $('nGo').disabled = true;
-    const { data, error } = await sb.rpc('daftar_admin_create', { p_phone: phone, p_password: pw, p_shop: shop || null, p_months: months, p_note: `${label} toʻlandi ${dstr(tashToday())}` });
-    $('nGo').disabled = false;
-    if (error) { $('nErr').textContent = errMsg(error); return; }
+    const { data, error } = await sb.rpc('daftar_admin_create', { p_phone: phone, p_password: pw, p_shop: shop || null, p_months: months, p_note: note });
+    if (error) { $('nGo').disabled = false; $('nErr').textContent = errMsg(error); return; }
+    // Prime: hisob ochilgach, shu muddatga Prime ham yoqiladi
+    let primeErr = null;
+    if (prime) { try { primeErr = (await sb.rpc('daftar_admin_extend_prime', { p_merchant: data, p_months: months, p_note: note })).error; } catch (x) { primeErr = x; } }
     await load();
-    openSheet(`<h2>Hisob ochildi ✓</h2>
+    openSheet(`<h2>Hisob ochildi ✓${prime && !primeErr ? ' ⭐ Prime' : ''}</h2>
+      ${primeErr ? `<div class="aerr" role="alert">Hisob ochildi, lekin Prime yoqilmadi: ${esc(errMsg(primeErr))}. «Mijozni ochish»ni bosib, Prime tugmasini qayta bosing.</div>` : ''}
       <div class="kv">Endi navbat ilovaga:
 1. Claude'ga shu mijoz nima sotishini va unga nimalar kerakligini yozing.
 2. Ilova tayyor boʻlgach, shu yerda mijozni bosib, «Ilova» roʻyxatidan tanlab «Ulash»ni bosing.
