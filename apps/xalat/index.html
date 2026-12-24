@@ -141,7 +141,7 @@ function render() {
 }
 const segBtns = () => `<button type="button" data-mode="dona" class="${mode === 'dona' ? 'on' : ''}">Dona</button><button type="button" data-mode="optom" class="${mode === 'optom' ? 'on' : ''}">Optom</button>`;
 function renderItem(it) {
-  $('vList').hidden = true; $('vList').innerHTML = ''; $('vItem').hidden = false;
+  $('vList').hidden = true; $('vList').innerHTML = ''; $('vItem').hidden = false; $('vItem').dataset.id = cur;
   const n = count(it), p = price(it);
   const sizes = SIZES.concat(Object.keys(it.sizes || {}).filter(s => !SIZES.includes(s))).sort((a, b) => a - b);
   $('vItem').innerHTML = `<div class="dhead"><button class="back" type="button" id="back">‹ Orqaga</button><div class="seg">${segBtns()}</div></div>
@@ -228,6 +228,6 @@ else {
 }
 }
 </script>
-<script src="../../newyear.js?v=10"></script>
+<script src="../../newyear.js?v=11"></script>
 </body>
 </html>

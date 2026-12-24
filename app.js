@@ -146,6 +146,7 @@ function render() {
   put('nc', openN ? '<span class="pill">' + openN + '</span>' : '');
   put('oc', open.length ? '<span class="pill">' + open.length + '</span>' : '');
   for (const v of ['clients', 'orders', 'shop', 'need', 'client', 'settings']) $('v-' + v).hidden = view !== v;
+  $('v-client').dataset.id = view === 'client' ? cur : ''; // bezak qaysi mijoz ochiqligini bilishi uchun
   document.querySelectorAll('#tabs button').forEach(b => b.classList.toggle('on', b.dataset.v === (view === 'client' ? 'clients' : view)));
 
   if (view === 'clients') {
