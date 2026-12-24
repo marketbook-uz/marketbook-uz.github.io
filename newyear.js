@@ -1,11 +1,10 @@
 /* Yangi yil bezagi: 15-dekabrdan 10-yanvargacha o'zi chiqadi va o'zi yo'qoladi (Toshkent vaqti).
-   Qor, girlyanda, archa va sanoq. Foydalanuvchi yozuvni bosib o'chirib-yoqa oladi. Sinash: ?ny=2027-01-01 */
+   Qor, girlyanda, archa va sanoq: ilovalar tepasida, kirish va obuna sahifalarida, admin panelda. Foydalanuvchi yozuvni bosib o'chirib-yoqa oladi. Sinash: ?ny=2027-01-01 */
 (function () {
   const q = new URLSearchParams(location.search).get('ny');
   const day = /^\d{4}-\d\d-\d\d$/.test(q || '') ? q : new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Tashkent' }).format(new Date());
   const md = day.slice(5), dec = md >= '12-15', jan = md <= '01-10';
-  const header = document.querySelector('header'), hero = header && header.querySelector('.hero');
-  if (!(dec || jan) || !hero) return;
+  if (!(dec || jan)) return;
   const year = +day.slice(0, 4) + (dec ? 1 : 0);
   const get = k => { try { return localStorage.getItem(k); } catch (e) { return null; } };
   const set = (k, v) => { try { localStorage.setItem(k, v); } catch (e) {} };
@@ -21,15 +20,17 @@
   const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
 
   const css = document.createElement('style');
-  css.textContent = `header{position:relative}header>.wrap{position:relative;z-index:1}
+  css.textContent = `.ny-h{position:relative}.ny-h>.wrap,.ny-h>.abox{position:relative;z-index:1}
 .ny-in{position:absolute;inset:0;overflow:hidden;pointer-events:none}.ny-in canvas{position:absolute;inset:0;width:100%;height:100%}
-.ny-g{position:absolute;top:0;left:0;width:100%;height:30px}header.ny{padding-top:14px}
+.ny-g{position:absolute;top:0;left:0;width:100%;height:30px}header.ny-h.ny{padding-top:14px}
 .ny-g circle{animation:nyb 1.6s ease-in-out infinite}.ny-g circle:nth-of-type(3n+1){animation-delay:.5s}.ny-g circle:nth-of-type(3n+2){animation-delay:1s}
 @keyframes nyb{50%{opacity:.35}}
 .ny-t{position:absolute;z-index:1;right:max(10px,calc((100% - 760px)/2 + 10px));bottom:0;width:78px;height:96px;padding:0;border:0;background:none;min-height:0}
 .ny-t.sm{width:58px;height:71px}.ny-t.up{bottom:auto;top:78px;width:50px;height:62px}
+.ny-t.big{right:14px;width:112px;height:138px;z-index:0}.ny-t.adm{bottom:auto;top:76px;width:42px;height:52px}
 .ny-t svg{width:100%;height:100%;display:block}
-.ny-c{display:inline-flex;align-items:center;min-height:36px;margin:0 0 12px;padding:4px 12px;border:0;border-radius:18px;font-size:14px;font-weight:600;background:color-mix(in srgb,var(--hdrInk) 18%,transparent);color:var(--hdrInk)}
+.ny-c{display:inline-flex;align-items:center;min-height:36px;margin:0 0 12px;padding:4px 12px;border:0;border-radius:18px;font-size:14px;font-weight:600;background:color-mix(in srgb,currentColor 18%,transparent);color:inherit}
+.abox .ny-c{width:auto;min-height:36px;background:var(--card);color:var(--ink)}.adm .ny-r{padding-top:12px}.adm .ny-c{margin:0}
 .ny-w{position:fixed;inset:0;z-index:60;display:flex;align-items:center;justify-content:center;padding:24px;background:rgba(0,0,0,.6);text-align:center}
 .ny-w canvas{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
 .ny-w div{position:relative;background:var(--bg);color:var(--ink);border-radius:20px;padding:26px 22px;max-width:340px;width:100%}
@@ -38,10 +39,8 @@
   document.head.appendChild(css);
 
   const canvas = c => { const r = c.getBoundingClientRect(), d = Math.min(2, devicePixelRatio || 1); c.width = r.width * d; c.height = r.height * d; const x = c.getContext('2d'); x.scale(d, d); return [x, r.width, r.height]; };
-  let raf = 0, box, tree;
-
-  function garland() {
-    const w = Math.max(320, header.clientWidth), n = Math.max(3, Math.round(w / 130)), s = w / n, col = ['#ffd23f', '#3ddc97', '#ff5d8f', '#4cc9f0'];
+  function garland(host) {
+    const w = Math.max(320, host.clientWidth), n = Math.max(3, Math.round(w / 130)), s = w / n, col = ['#ffd23f', '#3ddc97', '#ff5d8f', '#4cc9f0'];
     let p = 'M0,2', c = '', k = 0;
     for (let i = 0; i < n; i++) {
       p += ` Q${(i + .5) * s},32 ${(i + 1) * s},2`;
@@ -55,19 +54,6 @@
 <circle cx="33" cy="47" r="3.4" fill="#ff3d57"/><circle cx="46" cy="50" r="3.4" fill="#ffd23f"/><circle cx="26" cy="69" r="3.8" fill="#4cc9f0"/><circle cx="40" cy="67" r="3.8" fill="#ff3d57"/><circle cx="53" cy="70" r="3.8" fill="#ffd23f"/><circle cx="39" cy="30" r="3" fill="#4cc9f0"/>
 <path d="M39 1l3.2 7 7.6.8-5.700 5 1.700 7.500L39 17.400l-6.800 3.900 1.700-7.500-5.700-5 7.600-.8z" fill="#ffd23f" stroke="#c98a00" stroke-width=".7"/></svg>`;
 
-  function snow() {
-    cancelAnimationFrame(raf); const cv = box && box.querySelector('canvas'); if (!cv || !header.clientWidth) return;
-    const [x, w, h] = canvas(cv), fl = Array.from({ length: Math.min(70, Math.round(w * h / 3600)) }, () => ({ x: Math.random() * w, y: Math.random() * h, r: 1 + Math.random() * 2.2, v: 10 + Math.random() * 20, s: Math.random() * 6 }));
-    let last = 0;
-    const draw = t => {
-      if (!calm) raf = requestAnimationFrame(draw);
-      if (document.hidden || (last && t - last < 32)) return;
-      const dt = Math.min(.1, (t - last) / 1000 || 0); last = t;
-      x.clearRect(0, 0, w, h); const white = document.documentElement.dataset.col === 'oq' && getComputedStyle(header).backgroundColor === 'rgb(255, 255, 255)'; x.fillStyle = white ? '#8fc1ee' : '#fff'; x.globalAlpha = .6;
-      for (const f of fl) { f.y += f.v * dt; if (f.y > h + 4) { f.y = -4; f.x = Math.random() * w; } x.beginPath(); x.arc(f.x + Math.sin(t / 1400 + f.s) * 7, f.y, f.r, 0, 7); x.fill(); }
-    };
-    raf = requestAnimationFrame(draw);
-  }
   function wish() {
     if (document.querySelector('.ny-w')) return;
     const o = document.createElement('div'); o.className = 'ny-w'; o.setAttribute('role', 'dialog'); o.setAttribute('aria-modal', 'true');
@@ -87,24 +73,51 @@
     requestAnimationFrame(step);
   }
 
-  const chip = document.createElement('button'); chip.type = 'button'; chip.className = 'ny-c'; hero.prepend(chip);
-  function paint() {
-    const on = get('ny-off') !== String(year);
-    if (box) { box.remove(); tree.remove(); box = tree = null; } cancelAnimationFrame(raf);
-    header.classList.toggle('ny', on); chip.textContent = on ? (dec ? T.count : T.happy) : T.on; chip.setAttribute('aria-label', on ? chip.textContent + '. ' + T.off : T.on);
-    if (!on) return;
-    box = document.createElement('div'); box.className = 'ny-in'; box.setAttribute('aria-hidden', 'true'); box.innerHTML = '<canvas></canvas>' + garland(); header.prepend(box);
-    tree = document.createElement('button'); tree.type = 'button'; const end = hero.lastElementChild; tree.className = 'ny-t' + (!hero.querySelector('.tot') ? '' : end.matches('.tot') ? ' up' : ' sm'); tree.setAttribute('aria-label', T.tree); tree.innerHTML = TREE; tree.onclick = wish; header.appendChild(tree);
-    snow();
+  // Bitta joy (ilova tepasi yoki butun sahifa) uchun bezak
+  const scenes = [], isOff = () => get('ny-off') === String(year);
+  function scene(host, kind) {
+    let raf = 0, box, tree, size = '';
+    const chip = document.createElement('button'); chip.type = 'button'; chip.className = 'ny-c';
+    if (kind === 'adm') { const row = document.createElement('div'); row.className = 'wrap ny-r'; row.append(chip); host.firstElementChild.after(row); }
+    else host.querySelector(kind === 'page' ? '.abox' : '.hero').prepend(chip);
+    host.classList.add('ny-h');
+    function snow() {
+      cancelAnimationFrame(raf); if (!box || !host.clientWidth) return;
+      const [x, w, h] = canvas(box.querySelector('canvas')), fl = Array.from({ length: Math.min(70, Math.round(w * h / 3600)) }, () => ({ x: Math.random() * w, y: Math.random() * h, r: 1 + Math.random() * 2.2, v: 10 + Math.random() * 20, s: Math.random() * 6 }));
+      let last = 0;
+      const draw = t => {
+        if (!host.clientWidth) return; // yashirilgan sahifada ishlamaydi, qayta ochilsa ResizeObserver yoqadi
+        if (!calm) raf = requestAnimationFrame(draw);
+        if (document.hidden || (last && t - last < 32)) return;
+        const dt = Math.min(.1, (t - last) / 1000 || 0); last = t;
+        const [R, G, B] = (getComputedStyle(host).backgroundColor.match(/[\d.]+/g) || [0, 0, 0]).map(Number);
+        x.clearRect(0, 0, w, h); x.fillStyle = R * .3 + G * .59 + B * .11 > 200 ? '#8fc1ee' : '#fff'; x.globalAlpha = .6;
+        for (const f of fl) { f.y += f.v * dt; if (f.y > h + 4) { f.y = -4; f.x = Math.random() * w; } x.beginPath(); x.arc(f.x + Math.sin(t / 1400 + f.s) * 7, f.y, f.r, 0, 7); x.fill(); }
+      };
+      raf = requestAnimationFrame(draw);
+    }
+    function paint() {
+      const on = !isOff();
+      if (box) { box.remove(); tree.remove(); box = tree = null; } cancelAnimationFrame(raf);
+      host.classList.toggle('ny', on); chip.textContent = on ? (dec ? T.count : T.happy) : T.on; chip.setAttribute('aria-label', on ? chip.textContent + '. ' + T.off : T.on);
+      if (!on) return;
+      box = document.createElement('div'); box.className = 'ny-in'; box.setAttribute('aria-hidden', 'true'); box.innerHTML = '<canvas></canvas>' + garland(host); host.prepend(box);
+      const tot = kind === 'app' && host.querySelector('.hero .tot');
+      tree = document.createElement('button'); tree.type = 'button'; tree.setAttribute('aria-label', T.tree); tree.innerHTML = TREE; tree.onclick = wish;
+      tree.className = 'ny-t ' + (kind === 'page' ? 'big' : kind === 'adm' ? 'adm' : !tot ? '' : tot.nextElementSibling ? 'sm' : 'up'); host.appendChild(tree);
+      snow();
+    }
+    scenes.push(paint); paint();
+    chip.onclick = () => { set('ny-off', isOff() ? '' : String(year)); scenes.forEach(f => f()); };
+    // Sahifa ochilganda yoki o'lchami o'zgarganda qor va girlyanda qayta chiziladi
+    new ResizeObserver(() => {
+      const w = host.clientWidth, z = w + 'x' + host.clientHeight; if (z === size) return; size = z; if (!w) return;
+      if (box) { box.querySelector('.ny-g').outerHTML = garland(host); snow(); }
+      // 1–3-yanvar: ilova birinchi ochilganda bir marta tabrik
+      if (kind === 'app' && md <= '01-03' && get('ny-wish') !== String(year) && !isOff()) { set('ny-wish', String(year)); setTimeout(wish, 500); }
+    }).observe(host);
   }
-  chip.onclick = () => { set('ny-off', get('ny-off') === String(year) ? '' : String(year)); paint(); };
-  paint();
-  // Sahifa kirgandan keyin ko'rinadi, shuning uchun o'lcham o'zgarganda qor va girlyanda qayta chiziladi
-  let size = '';
-  new ResizeObserver(() => {
-    const w = header.clientWidth, s = w + 'x' + header.clientHeight; if (!w || s === size) return; size = s;
-    if (box) { box.querySelector('.ny-g').outerHTML = garland(); snow(); }
-    // 1–3-yanvar: ilova birinchi ochilganda bir marta tabrik
-    if (md <= '01-03' && get('ny-wish') !== String(year) && get('ny-off') !== String(year)) { set('ny-wish', String(year)); setTimeout(wish, 500); }
-  }).observe(header);
+  document.querySelectorAll('#auth,#lock,#blank').forEach(h => { if (h.querySelector('.abox')) scene(h, 'page'); });
+  const head = document.querySelector('header');
+  if (head) { if (head.classList.contains('adm')) scene(head, 'adm'); else if (head.querySelector('.hero')) scene(head, 'app'); }
 })();
