@@ -16,6 +16,7 @@
   const night = () => { const h = new Date(now() + 5 * 36e5).getUTCHours(); return h >= 18 || h < 7; };
   const get = k => { try { return localStorage.getItem(k); } catch (e) { return null; } };
   const set = (k, v) => { try { localStorage.setItem(k, v); } catch (e) {} };
+  const SELF = document.currentScript && document.currentScript.src || '';
   const cyr = document.documentElement.lang === 'uz-Cyrl' && get('daftar-script') !== 'lat';
   const T = cyr ? {
     count: n => n === 1 ? '🎄 Эртага Янги йил!' : `🎄 Янги йилга ${n} кун қолди`, happy: `🎉 Янги ${year} йил муборак!`, on: '❄️ Безакни ёқиш', off: 'Безакни ўчириш', tree: 'Арча: табрикни очиш',
@@ -45,6 +46,8 @@
 .ny-c.ny-big{font:800 26px/1 "Roboto Condensed",sans-serif;min-height:46px;padding:4px 18px;border-radius:23px}
 .ny-t.nyt svg{filter:drop-shadow(0 0 5px rgba(255,214,90,.85))}.ny-t.nyt svg circle{animation:nyl 1.4s ease-in-out infinite}.ny-t.nyt svg circle:nth-of-type(2n){animation-delay:.7s}@keyframes nyl{50%{fill:#fff6c9}}
 .ny-x{position:fixed;inset:0;width:100%;height:100%;z-index:59;pointer-events:none}
+.ny-b{position:absolute;left:0;top:0;width:max-content;max-width:176px;padding:5px 9px;border-radius:12px;background:#fff;color:#1b1512;font:600 12px/1.3 Roboto,system-ui,sans-serif;box-shadow:0 2px 10px rgba(0,0,0,.35);opacity:0;transition:opacity .18s;will-change:transform}
+.ny-b::after{content:"";position:absolute;left:var(--tx,50%);bottom:-5px;width:10px;height:10px;margin-left:-5px;background:inherit;transform:rotate(45deg)}.ny-b.dn::after{bottom:auto;top:-5px}
 .ny-m{position:fixed;inset:0;overflow:hidden;pointer-events:none;z-index:15}.ny-m canvas{position:absolute;left:0;top:0;width:160px;height:210px;will-change:transform}
 .ny-z{position:fixed;inset:0;z-index:58;pointer-events:none;display:flex;align-items:center;justify-content:center;background:rgba(6,8,30,.72)}
 .ny-z b{font:800 min(62vw,320px)/1 "Roboto Condensed",sans-serif;color:#fff;text-shadow:0 0 40px #ffd23f,0 6px 0 rgba(0,0,0,.35);animation:nyz 1s ease-out both}@keyframes nyz{0%{transform:scale(1.7);opacity:0}25%{transform:scale(1);opacity:1}80%{opacity:1}100%{transform:scale(.8);opacity:.25}}
@@ -197,6 +200,11 @@
     b.globalAlpha = 1; b.fillStyle = '#ffe48a'; b.strokeStyle = light ? '#c98a00' : 'rgba(0,0,0,0)'; b.lineWidth = 1; b.beginPath(); b.arc(mx, my, r, -1.05, 2.1); b.bezierCurveTo(mx + r * .35, my + r * .6, mx + r * .6, my - r * .35, mx + r * .5, my - r * .87); b.closePath(); b.fill(); b.stroke();
   }
   // x — o'rtasi, y — oyog'i, p — bitta kub o'lchami
+  // Archa oldidagi gap pufagi (canvasda)
+  function puff(c, x, y, s) {
+    c.save(); c.font = '600 12px Roboto, system-ui, sans-serif'; const w = c.measureText(s).width + 18, X = Math.max(4, x - w / 2); c.shadowColor = 'rgba(0,0,0,.35)'; c.shadowBlur = 8; c.fillStyle = '#fff';
+    c.beginPath(); if (c.roundRect) c.roundRect(X, y - 24, w, 24, 12); else c.rect(X, y - 24, w, 24); c.moveTo(x - 5, y - 1); c.lineTo(x + 5, y - 1); c.lineTo(x, y + 5); c.fill(); c.shadowBlur = 0; c.fillStyle = '#1b1512'; c.textAlign = 'left'; c.textBaseline = 'middle'; c.fillText(s, X + 9, y - 11.5); c.restore();
+  }
   function hero(c, x, y, p, o) {
     if (c.thr > 0) o = { ...o, r: 1 };
     const R = [], add = (X, Y, W, H, col) => R.push([x + X * p, y + Y * p, W * p, H * p, col]);
@@ -290,7 +298,7 @@
     // 2) pastda uchta qor to'pini yumalatib, qorbobo yasaydi
     const q = t - t3 - .3; if (q < 0) return;
     const y1 = gy, y2 = gy - R1 * 1.72, y3 = y2 - R2 * 1.72;
-    let o = { dir: 1 }, x = home, y = gy;
+    let o = { dir: 1 }, x = home, y = gy, say = '';
     const roll = (u, from, R, r0) => { const r = lerp(r0, R, u), bx = lerp(from, sx, u); ball(c, bx, gy, r, bx / 9); x = bx - r - 8.5 * S; o = { walk: t, dir: 1, push: 1 }; };
     const lift = (u, R, Y) => { ball(c, sx - Math.sin(u * 3.1416) * 5 * S, lerp(gy - R1 * .9, Y, u), R); x = home; o = { dir: 1, l: 1, r: 1 }; y = gy - Math.sin(u * 3.1416) * 9 * S; };
     if (q >= at[1]) ball(c, sx, y1, R1);
@@ -331,8 +339,8 @@
         else if (!c.away) {
           c.idle = m; c.pos = [x, y];
           // archa oldida: qo'l silkish, atrofga qarash, raqs, qor to'pi otib o'ynash, sakrash
-          const k = (m + (c.seed || 0)) % 15; o = { blink: m % 3.3 < .14 };
-          if (k < 2) o.r = k % .5 < .25;
+          const k = m < 2 ? m : (m + (c.seed || 0)) % 15; o = { blink: m % 3.3 < .14 }; if (k >= 2) c.hi = null;
+          if (k < 2) { o.r = k % .5 < .25; if (!c.hi) c.hi = SALOM(); say = c.hi; }
           else if (k > 3 && k < 5) o.dir = k < 4 ? -1 : 1;
           else if (k > 6 && k < 9) { const d = Math.sin((k - 6) * 6.283); x += d * 5 * S; o.l = d > 0; o.r = d < 0; hop((k - 6) * 6.283, 3); }
           else if (k > 10 && k < 12.4) { const a = (k - 10) % .8 / .8; o.l = o.r = a < .2 || a > .85; ball(c, x, gy - (29 + 22 * 4 * a * (1 - a)) * S, 3.2 * S); }
@@ -340,10 +348,24 @@
         }
       }
     }
-    c.spot = x > 0 ? [x, y - 13 * S] : null; hero(c, x, y, p, o);
+    c.spot = x > 0 ? [x, y - 13 * S] : null; hero(c, x, y, p, o); if (say) puff(c, x, y - 34 * S, say);
   }
 
   // Sayr: qahramon alohida qatlamda sahifadagi bo'lim va qatorlar ustida yuradi. Hech narsani bosmaydi, tegishni to'smaydi
+  const SALOM = () => { const h = new Date(now() + 5 * 36e5).getUTCHours(), a = Math.random(); return a < .65 ? (cyr ? 'Салом!' : 'Salom!') : a < .8 ? (cyr ? 'Ассалому алайкум!' : 'Assalomu alaykum!') : h < 5 || h >= 18 ? (cyr ? 'Хайрли кеч!' : 'Xayrli kech!') : h < 11 ? (cyr ? 'Хайрли тонг!' : 'Xayrli tong!') : (cyr ? 'Хайрли кун!' : 'Xayrli kun!'); };
+  // Zerikkanda beradigan savollar (savol.js) faqat kerak bo'lganda yuklanadi
+  let loadedQ = false; const loadQ = () => { if (loadedQ || !SELF || !document.querySelector('#v-clients')) return; // savollar har ilovaga alohida: hozircha faqat MarketBook
+    loadedQ = true; const j = document.createElement('script'); j.src = new URL('savol.js?v=1', SELF).href; document.head.appendChild(j); };
+  // Keyingi savol: hammasi bir martadan chiqib bo'lmaguncha takrorlanmaydi (joyi telefonda saqlanadi)
+  let near = [];
+  function question(where) {
+    const D = window.NYQ, n = D.all.length, h = new Date(now() + 5 * 36e5).getUTCHours(), tr = s => cyr ? D.cyr(s) : D.lat(s);
+    const own = [...(D.here[where[0] === 'c' ? 'c' : where] || []), ...(h >= 5 && h < 10 ? D.here.tong : h >= 18 && h < 22 ? D.here.kech : h >= 22 || h < 5 ? D.here.tun : [])].filter(s => !near.includes(s));
+    if (own.length && Math.random() < .35) { const s = own[Math.floor(Math.random() * own.length)]; near = [s, ...near].slice(0, 12); return [tr(s)]; }
+    const gcd = (a, b) => b ? gcd(b, a % b) : a; let st = Math.floor(n * .382); while (gcd(st, n) > 1) st++;
+    let i = parseInt(get('ny-q'), 10); i = i >= 0 ? (i + st) % n : Math.floor(Math.random() * n); set('ny-q', String(i));
+    const s = D.all[i], m = s.match(/^([\d ]+) so'mdan (\d+) ta sotilsa/); return m ? [tr(s), String(m[1].replace(/ /g, '') * m[2]).replace(/\B(?=(\d{3})+$)/g, ' ') + tr(" so'm 👍")] : [tr(s)];
+  }
   // Transportlar rasmi. f = 0: qahramon orqasi, f = 1: oldi. Qahramon qancha balandda turishini qaytaradi
   function vehicle(c, n, p, t, f) {
     const R = (x, y, w, h, col) => { c.fillStyle = col; c.fillRect(x * p, y * p, w * p, h * p); }, O = (x, y, r, col) => { c.fillStyle = col; c.beginPath(); c.arc(x * p, y * p, r * p, 0, 7); c.fill(); };
@@ -373,9 +395,12 @@
     return 0;
   }
   const FLOOR = 'floor', SNOW = 'snow';
+  let acted = Date.now(), greet = false;
+  for (const e of ['pointerdown', 'scroll', 'keydown', 'input']) document.addEventListener(e, () => { if (Date.now() - acted > 45000) greet = true; acted = Date.now(); }, { capture: true, passive: true });
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) { greet = true; acted = Date.now(); } });
   let typed = 0; for (const e of ['input', 'focusin', 'keydown']) document.addEventListener(e, () => { typed = Date.now(); }, true);
   function roam(host, kind, x, y, p) {
-    const lay = document.createElement('div'), cv = document.createElement('canvas'); lay.className = 'ny-m'; lay.setAttribute('aria-hidden', 'true'); lay.appendChild(cv); document.body.appendChild(lay);
+    const lay = document.createElement('div'), cv = document.createElement('canvas'); lay.className = 'ny-m'; lay.setAttribute('aria-hidden', 'true'); const bub = document.createElement('div'); bub.className = 'ny-b'; lay.append(cv, bub); document.body.appendChild(lay); loadQ();
     const [c] = canvas(cv), OX = 80, OY = 165, rnd = (a, b) => a + Math.random() * (b - a), any = a => a[Math.floor(Math.random() * a.length)];
     const root = kind === 'page' ? host : document, doors = kind === 'page' ? '.abox button' : '#tabs button,#filt button,.dhead button,main .bar button', plats = kind === 'page' ? '.abox,.abox input,.abox button' : '#tabs button,main li,main input,main button,main .note,main .ss>div,main .rem';
     const ROOMS = kind === 'page' ? '.abox input,.abox button' : 'main li:not(.empty),main [data-it],main .ss>div'; // kirib o'tiradigan joylar: mijoz, mahsulot, zakaz...
@@ -390,6 +415,7 @@
     const fresh = a => { const f = a.filter(e => !seen.includes(e)), e = any(f.length ? f : a); if (e) seen = [e, ...seen].slice(0, 6); return e; };
     // Odam yozyaptimi: maydon tanlangan va oxirgi 12 soniyada yozilgan
     const typing = () => { const a = document.activeElement; return !!a && a.matches('input:not([type=checkbox]):not([type=radio]):not([type=button]),textarea') && Date.now() - typed < 12000; };
+    let asked = Date.now() - 1e4, gap = 0;
     let at = SNOW, queue = [], step = null, el = 0, t = 0, last = 0, leaving = false, dead = false, hist = [], view = {};
     const box = e => e.getBoundingClientRect(), H = () => innerHeight, W = () => document.documentElement.clientWidth;
     const top = e => e === FLOOR ? H() - 3 : e === SNOW ? box(host).bottom - 6 : box(e).top + 1;
@@ -416,7 +442,7 @@
       if (ok) return [jump(e, span(e)[0] + 20)];
       return [() => { const x0 = x; at = null; return { d: .1 + Math.abs(x0 + 60) / 420, f: u => { x = lerp(x0, -60, u); return { walk: t * 1.8, dir: -1 }; } }; }];
     }
-    const hello = () => stay(1.5, k => ({ r: k % .4 < .2 })); // qo'l silkitib salomlashadi
+    const hello = () => { const s = SALOM(); return stay(2.2, k => { view.say = s; return { r: k % .4 < .2 }; }); }; // qo'l silkitib salomlashadi
     // Transport: ekrandan chiqmasdan u chetdan bu chetga o'tadi va qaytadi
     const soft = u => u * u * (3 - 2 * u), EDGE = 40;
     const ride = (n, a, b) => { view.ride = n; view.face = b < a ? -1 : 1; return n === 'ball' ? { walk: t * 1.5 } : n === 'ski' ? { l: t % .7 < .35, r: t % .7 >= .35 } : n === 'skate' ? { l: 1 } : n === 'rocket' ? { r: 1 } : {}; };
@@ -457,7 +483,8 @@
       run: () => [walk(() => spot(at), 1), walk(() => spot(at), 1)],
       hop: () => [jump(fresh(places())), stay(rnd(.4, 1.2), k => ({ dir: k < .5 ? 1 : -1 }))],
       tour: () => places().sort(() => Math.random() - .5).slice(0, 3).map(e => jump(e)),
-      wave: () => [stay(rnd(1.5, 2.5), k => ({ r: k % .5 < .25 }))],
+      wave: () => [hello()],
+      ask: () => { asked = Date.now(); gap = rnd(20, 40) * 1000; const Z = question(place); return [stay(.9, k => ({ dir: k < .45 ? -1 : 1 })), ...Z.map((s, i) => stay(i ? 2.5 : 3.2 + s.length * .055, k => { view.say = s; return { r: k < .5 || i && k % .4 < .2, dir: k % 3 < 2.4 ? 0 : 1 }; }))]; },
       look: () => [stay(2.4, k => ({ dir: k < .9 ? -1 : k < 1.8 ? 1 : 0 }))],
       dance: () => [stay(rnd(3, 4.5), k => { const s = Math.sin(k * 6.28); view.dx = s * 5; view.dy = -Math.abs(s) * 4; return { l: s > 0, r: s < 0 }; })],
       flip: () => [stay(.8, (k, u) => { view.dy = -Math.sin(u * 3.1416) * 34; view.rot = u * 6.283; return { l: 1, r: 1 }; }), stay(.6, () => ({ r: 1 }))],
@@ -482,9 +509,12 @@
       ski: () => ground('ski'), skate: () => ground('skate'), ball: () => ground('ball'), sled: () => ground('sled'),
       plane: () => air('plane'), rocket: () => air('rocket'), hot: () => air('hot'), para: () => upDown('para'), umb: () => upDown('umb')
     };
-    const only = Q.get('nya'), fast = +Q.get('nyx') || 1, names = Object.keys(DO).concat('into', 'into', 'mole', 'hang', 'enter', 'hop').filter(n => !multi || n !== 'enter');
+    const only = Q.get('nya'), fast = +Q.get('nyx') || 1, names = Object.keys(DO).concat('wave', 'wave', 'into', 'into', 'mole', 'hang', 'enter', 'hop').filter(n => n !== 'ask' && (!multi || n !== 'enter'));
     function plan() {
       if (leaving) { const go = [walk(() => x > W() / 2 ? W() + 40 : -40, 1), () => { kill(); return null; }]; return at && wide(at) ? go : [jump(FLOOR), ...go]; }
+      if (only === 'ask' && !window.NYQ) return [stay(.5, () => ({}))];
+      if (!only && greet) { greet = false; lay.dataset.m = 'wave'; return [hello()]; }
+      if (!only && window.NYQ && Date.now() - acted > 12000 && Date.now() - asked > gap) { lay.dataset.m = 'ask'; return DO.ask(); } // hech kim tegmayapti: zerikdi, savol beradi
       if (multi && (only === 'go' || !only && --stays < 0)) { lay.dataset.m = 'go'; return go(); }
       // Aralashtirilgan "xalta": hamma harakat navbat bilan chiqadi, oxirgi 4 tasi takrorlanmaydi
       let n = only; if (!(only in DO)) { if (!bag.length) bag = names.slice().sort(() => Math.random() - .5); let i = bag.findIndex(q => !hist.includes(q)); if (i < 0) { bag = names.slice().sort(() => Math.random() - .5); i = bag.findIndex(q => !hist.includes(q)); } n = bag.splice(i, 1)[0]; }
@@ -494,7 +524,15 @@
     // Turgan joyi yo'qolsa (bo'lim almashdi, sahifa surildi) — tushib ketadi yoki tepadan qaytib keladi
     function lost() { step = null; queue = []; if (aside) { at = null; x = -60; return; } if (at === SNOW || at && at.isConnected && at.offsetWidth) settle('off'); // sahifa surilsa, orqadan quvmaydi: o'sha yerda qoladi, keyin o'zi keladi
       else { if (y < -20 || y > H()) y = 60; at = null; queue = [drop]; } }
-    const draw = ts => {
+    // Kichik gap pufagi: bosh tepasida, ekrandan chiqmaydi, joy bo'lmasa oyoq tagida
+    let said = null, bw = 0, bh = 0;
+    const speak = s => {
+      if (s !== said) { said = s; bub.style.opacity = s ? 1 : 0; if (s) { bub.textContent = s; bw = bub.offsetWidth; bh = bub.offsetHeight; } }
+      if (!s) return; const X = Math.max(6, Math.min(W() - bw - 6, x - bw / 2)), up = y - 17 * p - bh - 8, dn = up < 6;
+      bub.classList.toggle('dn', dn); bub.style.setProperty('--tx', Math.max(12, Math.min(bw - 12, x - X)) + 'px'); bub.style.transform = `translate(${X}px,${dn ? y + 10 : up}px)`;
+    };
+    const draw = ts => { frame(ts); if (!dead) speak(shown && view.alpha !== 0 && view.say || null); };
+    const frame = ts => {
       if (dead) return; requestAnimationFrame(draw); if (last && ts - last < 30) return; const dt = Math.min(.1, (ts - (last || ts)) / 1000); last = ts;
       if (!host.clientWidth || isOff()) return kill();
       t += dt * fast; el += dt * fast; view = {}; let o = {};
