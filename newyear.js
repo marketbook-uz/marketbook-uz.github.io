@@ -32,6 +32,7 @@
 .ny-t.sm{width:62px;height:76px}.ny-t.big{right:14px;width:112px;height:138px;z-index:0}
 .ny-t svg{width:100%;height:100%;display:block}
 .ny-c{display:inline-flex;align-items:center;min-height:36px;margin:0 0 12px;padding:4px 12px;border:0;border-radius:18px;font-size:14px;font-weight:600;background:color-mix(in srgb,currentColor 18%,transparent);color:inherit}
+.ny-c.ny-s{margin-left:6px}.ny-c[hidden]{display:none}
 .abox .ny-c{width:auto;min-height:36px;background:var(--card);color:var(--ink)}.adm .ny-r{padding-top:12px}.adm .ny-c{margin:0}
 .ny-w{position:fixed;inset:0;z-index:60;display:flex;align-items:center;justify-content:center;padding:24px;background:rgba(0,0,0,.6);text-align:center}
 .ny-w canvas{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
@@ -60,7 +61,7 @@
     if (document.querySelector('.ny-w')) return;
     const o = document.createElement('div'); o.className = 'ny-w'; o.setAttribute('role', 'dialog'); o.setAttribute('aria-modal', 'true');
     o.innerHTML = `<canvas></canvas><div><span style="font-size:52px;line-height:1">🎅🎁</span><b>${T.wish}</b><p>${T.wish2}</p><button type="button" class="acc">${cyr ? 'Раҳмат!' : 'Rahmat!'}</button></div>`;
-    document.body.appendChild(o);
+    document.body.appendChild(o); if (snd.on && snd.a) snd.chime();
     const btn = o.querySelector('button'), close = () => { o.remove(); removeEventListener('keydown', esc); if (after) after(); }, esc = e => { if (e.key === 'Escape') close(); };
     btn.onclick = close; o.onclick = e => { if (e.target === o) close(); }; addEventListener('keydown', esc); btn.focus({ preventScroll: true });
     if (calm) return;
@@ -74,6 +75,53 @@
     };
     requestAnimationFrame(step);
   }
+
+  /* ---------- ovozlar: hammasi shu yerda yasaladi (audio fayl yo'q). Boshida o'chiq, «Ovoz» tugmasi yoqadi ---------- */
+  const NOTE = { C: 523.25, D: 587.33, E: 659.26, F: 698.46, G: 783.99 }, BEAT = .34;
+  // Jingle Bells (1857, mualliflik huquqi tugagan)
+  const TUNE = 'E1 E1 E2 E1 E1 E2 E1 G1 C1.5 D.5 E4 F1 F1 F1.5 F.5 F1 E1 E1 E.5 E.5 G1 G1 F1 D1 C4'.split(' ').reduce((a, n) => { a.push([a.end, NOTE[n[0]], +n.slice(1)]); a.end += +n.slice(1); return a; }, Object.assign([], { end: 0 }));
+  const snd = {
+    on: get('ny-snd') === '1', a: null, out: null, buf: null,
+    open() {
+      const C = window.AudioContext || window.webkitAudioContext; if (!C) return;
+      if (!this.a) {
+        try { if (navigator.audioSession) navigator.audioSession.type = 'ambient'; } catch (e) {} // telefondagi musiqani to'xtatmaydi
+        const a = this.a = new C(), k = a.createDynamicsCompressor(); this.out = a.createGain(); this.out.gain.value = .55; this.out.connect(k); k.connect(a.destination);
+        this.buf = a.createBuffer(1, a.sampleRate * 2, a.sampleRate); const d = this.buf.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
+      }
+      if (this.a.state !== 'running') this.a.resume().catch(() => {});
+    },
+    env(vol, at, dur, soft) { const g = this.a.createGain(), t = this.a.currentTime + at; g.gain.setValueAtTime(.0001, t); g.gain.exponentialRampToValueAtTime(vol, t + (soft ? dur * .4 : .008)); g.gain.exponentialRampToValueAtTime(.0001, t + dur); g.connect(this.out); return [g, t]; },
+    tone(f, dur, vol, o = {}) { const [g, t] = this.env(vol, o.at || 0, dur, o.soft), n = this.a.createOscillator(); n.type = o.type || 'sine'; n.frequency.setValueAtTime(f, t); if (o.to) n.frequency.exponentialRampToValueAtTime(o.to, t + dur); n.connect(g); n.start(t); n.stop(t + dur + .05); },
+    noise(dur, vol, type, f, to, o = {}) { const [g, t] = this.env(vol, o.at || 0, dur, o.soft), n = this.a.createBufferSource(), q = this.a.createBiquadFilter(); n.buffer = this.buf; n.loop = true; q.type = type; q.frequency.setValueAtTime(f, t); q.frequency.exponentialRampToValueAtTime(to || f, t + dur); n.connect(q); q.connect(g); n.start(t, Math.random()); n.stop(t + dur + .05); },
+    bell(f, vol, at = 0, dur = .9) { this.tone(f, dur, vol, { at }); this.tone(f * 2, dur * .6, vol * .4, { at }); this.tone(f * 3.01, dur * .3, vol * .18, { at }); },
+    chime(at = 0) { [NOTE.C, NOTE.E, NOTE.G, NOTE.C * 2].forEach((f, i) => this.bell(f, .16, at + i * .09)); },
+    // Sahnaning [p, t) oralig'iga tushgan ovozlarni chaladi
+    tick(p, t, m) {
+      if (!this.on || !this.a || this.a.state !== 'running' || t - p > .5) return;
+      const hit = x => x >= p && x < t, every = (a, b, d, f) => { if (t <= a || p >= b) return; const n = Math.ceil((Math.max(p, a) - a) / d - 1e-9), x = a + n * d; if (hit(x) && x < b) f(n); };
+      for (const n of TUNE) if (hit(.4 + n[0] * BEAT)) this.bell(n[1], .13, 0, Math.min(1.6, .5 + n[2] * .3));
+      const ski = n => { this.noise(.5, .1, 'bandpass', 1500, 500, { soft: 1 }); }, jing = n => { for (const f of [4200, 5300, 6100]) this.tone(f, .09, n % 2 ? .012 : .022); };
+      every(0, m.t1, .63, ski); every(m.t2, m.t3, .63, ski); every(0, m.t1, .17, jing); every(m.t2, m.t3, .17, jing);
+      if (hit(m.t1)) this.noise(.45, .2, 'highpass', 1200, 3000);
+      for (let i = 0; i < 4; i++) { const x = m.t1 + .2 + i * .4; if (hit(x)) this.tone(1050, 1.05, .05, { to: 260 }); if (hit(x + 1.15)) { this.tone(170, .18, .3, { to: 60 }); this.bell(NOTE.G * (1 + i * .12), .07); } }
+      const q = m.t3 + .3, a = m.at, g = m.gt.map(x => m.base + x), step = () => this.noise(.07, .1, 'lowpass', 900, 300), crunch = () => { this.noise(.13, .17, 'bandpass', 1100, 500); };
+      for (const [x, y] of [[a[0], a[1]], [a[2], a[3]], [a[5], a[6]]]) every(q + x, q + y, .2, crunch);
+      for (const [x, y] of [[q + a[1], q + a[2]], [q + a[4], q + a[5]], [g[1], g[2]], [g[3], g[4]], [g[8], g[9]]]) every(x, y, .224, step);
+      for (const i of [3, 6]) if (hit(q + a[i])) this.tone(260, .5, .1, { to: 620, type: 'triangle' });
+      for (const i of [1, 4, 7]) if (hit(q + a[i])) this.tone(150, .14, .25, { to: 80 });
+      if (hit(m.base + .15)) this.chime();
+      for (let i = 0; i < 4; i++) if (hit(m.base + .6 + i * .6)) this.tone(280, .16, .09, { to: 560, type: 'triangle' });
+      if (hit(g[5])) { this.tone(140, .16, .3, { to: 60 }); this.noise(.9, .07, 'highpass', 4500, 7000); }
+      for (let i = 0; i < SHOTS; i++) {
+        const x = g[6] + shotAt(i), big = i < 20 ? 1 : .7; if (hit(x)) this.tone(480 + i % 5 * 60, .68, .035, { to: 1700 + i % 4 * 180 });
+        if (hit(x + .7)) { this.noise(1.1, .5 * big, 'lowpass', 1300, 90); this.tone(120, .45, .45 * big, { to: 38 }); for (let k = 0; k < 9; k++) this.noise(.035, .08 * big, 'highpass', 3500, 5000, { at: .25 + Math.random() * .8 }); }
+      }
+    }
+  };
+  // Telefon ovozni faqat ekranga teginilgandan keyin chalishga ruxsat beradi
+  for (const e of ['pointerup', 'touchend', 'click', 'keydown']) addEventListener(e, () => { if (snd.on && (!snd.a || snd.a.state !== 'running')) snd.open(); }, { passive: true });
+  document.addEventListener('visibilitychange', () => { if (snd.a) document.hidden ? snd.a.suspend().catch(() => {}) : snd.on && snd.open(); });
 
   /* ---------- qahramon: sovg'a tashlaydi, keyin qorbobo yasaydi ---------- */
   const lerp = (a, b, u) => a + (b - a) * Math.min(1, Math.max(0, u));
@@ -138,7 +186,7 @@
     const G = [3, (home - out) / pace, .8, (wait - out) / (pace * .8), .5, .9, shotAt(SHOTS - 1) + 2.8, IDLE, (wait - out) / pace, 1], gt = G.reduce((a, d) => a.concat(a[a.length - 1] + d), [0]);
     // 1) tepadan o'tib, archa ustida sovg'a tashlaydi
     const t1 = (tx + 30) / v, t2 = t1 + 2, t3 = t2 + (w + 40 - tx) / v, base = t3 + .3 + at[7];
-    if (calm) t = base + gt[7] + 1;
+    if (calm) t = base + gt[7] + 1; else snd.tick(c.was, t, { t1, t2, t3, base, at, gt });
     const F = t - base; if (F >= gt[10]) return true;
     if (F > gt[8]) c.globalAlpha = Math.max(0, 1 - (F - gt[8]) / (gt[10] - gt[8] - .3)); // sovg'a va qorbobo asta yo'qoladi
     GIFTS.forEach((g, i) => {
@@ -222,6 +270,7 @@
     const chip = document.createElement('button'); chip.type = 'button'; chip.className = 'ny-c';
     if (kind === 'adm') { const row = document.createElement('div'); row.className = 'wrap ny-r'; row.append(chip); host.firstElementChild.after(row); }
     else host.querySelector(kind === 'page' ? '.abox' : '.hero').prepend(chip);
+    const bs = document.createElement('button'); bs.type = 'button'; bs.className = 'ny-c ny-s'; chip.after(bs);
     host.classList.add('ny-h');
     function snow() {
       cancelAnimationFrame(raf); if (!box || !host.clientWidth) return;
@@ -237,7 +286,7 @@
         const [R, G, B] = (getComputedStyle(host).backgroundColor.match(/[\d.]+/g) || [0, 0, 0]).map(Number);
         x.clearRect(0, 0, w, h); x.fillStyle = R * .3 + G * .59 + B * .11 > 200 ? '#8fc1ee' : '#fff'; x.globalAlpha = .6;
         for (const f of fl) { f.y += f.v * dt; if (f.y > h + 4) { f.y = -4; f.x = Math.random() * w; } x.beginPath(); x.arc(f.x + Math.sin(t / 1400 + f.s) * 7, f.y, f.r, 0, 7); x.fill(); }
-        time += dt; c.clearRect(0, 0, w, h); x.globalAlpha = 1; if (play(c, x, w, h, time, tx, tw, S)) time = 0;
+        c.was = time; time += dt; c.clearRect(0, 0, w, h); x.globalAlpha = 1; if (play(c, x, w, h, time, tx, tw, S)) time = 0;
       };
       raf = requestAnimationFrame(draw);
     }
@@ -245,6 +294,7 @@
       const on = !isOff();
       if (box) { box.remove(); tree.remove(); front.remove(); box = tree = front = null; } cancelAnimationFrame(raf);
       host.classList.toggle('ny', on); chip.textContent = on ? (dec ? T.count : T.happy) : T.on; chip.setAttribute('aria-label', on ? chip.textContent + '. ' + T.off : T.on);
+      const name = cyr ? 'Овоз' : 'Ovoz'; bs.hidden = !on || calm; bs.textContent = (snd.on ? '🔊 ' : '🔇 ') + name; bs.setAttribute('aria-pressed', snd.on); bs.setAttribute('aria-label', name);
       if (!on) return;
       box = document.createElement('div'); box.className = 'ny-in'; box.setAttribute('aria-hidden', 'true'); box.innerHTML = '<canvas></canvas>' + garland(host); host.prepend(box);
       const tot = kind === 'app' && host.querySelector('.hero .tot');
@@ -254,6 +304,7 @@
       snow();
     }
     scenes.push(paint); paint();
+    bs.onclick = () => { snd.on = !snd.on; set('ny-snd', snd.on ? '1' : ''); if (snd.on) { snd.open(); if (snd.a) snd.chime(.05); } else if (snd.a) snd.a.suspend().catch(() => {}); scenes.forEach(f => f()); };
     chip.onclick = () => { set('ny-off', isOff() ? '' : String(year)); scenes.forEach(f => f()); };
     // Sahifa ochilganda yoki o'lchami o'zgarganda qor va girlyanda qayta chiziladi
     new ResizeObserver(() => {
