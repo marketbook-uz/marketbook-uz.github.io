@@ -15,7 +15,7 @@
 <link rel="stylesheet" href="../../style.css?v=8">
 <style>
   .top{justify-content:space-between;align-items:center}
-  .out{background:rgba(255,255,255,.18);border:0;color:#fff;min-height:44px;padding:0 14px;border-radius:10px;font-size:14px}
+  .out{display:inline-flex;align-items:center;gap:6px;flex:none;background:rgba(255,255,255,.18);border:0;color:#fff;min-height:44px;padding:0 14px;border-radius:10px;font-size:14px}
   .hero h2{font-size:34px;margin:0 0 10px}
   .tot{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
   .tot div{background:rgba(255,255,255,.16);border-radius:12px;padding:10px 12px;min-width:0}
@@ -33,6 +33,13 @@
   .jobs span{display:flex;align-items:center;gap:10px;min-height:54px;padding:0 16px;border-radius:12px;background:var(--card);border:2px solid var(--line);font-size:17px;font-weight:600}
   .jobs input:checked+span{background:var(--acc);border-color:var(--acc);color:#fff}
   .jobs input:focus-visible+span{outline:3px solid var(--ink);outline-offset:2px}
+  .back{border:0;background:none;padding:0;min-height:44px;color:var(--mut);font-size:16px}
+  .st h2{font:800 30px/1.1 "Roboto Condensed",sans-serif;margin:0 0 6px}
+  .st h3{font-size:17px;margin:22px 0 8px}
+  .st .s{color:var(--mut);font-size:15px;margin:4px 0}
+  .st .s b{color:var(--ink)}
+  .st .row2{display:flex;gap:8px}.st .row2 input{flex:1;min-width:0}
+  #vSet[hidden]{display:none}
   #auth{min-height:100vh;display:flex;align-items:center;justify-content:center;padding:24px 16px;background:var(--acc)}
   #auth[hidden],#app[hidden]{display:none}
 </style>
@@ -42,12 +49,13 @@
 
 <div id="app" hidden>
 <header>
-  <div class="wrap top"><h1 id="shopTitle">Sex</h1><button class="out" id="out" type="button">Chiqish</button></div>
+  <div class="wrap top"><h1 id="shopTitle">Sex</h1><button class="out" id="gear" type="button"><svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M19.4 13a7.6 7.6 0 0 0 0-2l2.1-1.6-2-3.5-2.5 1a7.3 7.3 0 0 0-1.7-1L15 3.3h-4l-.4 2.6a7.3 7.3 0 0 0-1.7 1l-2.5-1-2 3.5L6.6 11a7.6 7.6 0 0 0 0 2l-2.1 1.6 2 3.5 2.5-1a7.3 7.3 0 0 0 1.7 1l.4 2.6h4l.4-2.6a7.3 7.3 0 0 0 1.7-1l2.5 1 2-3.5zM12 15.5A3.5 3.5 0 1 1 12 8.5a3.5 3.5 0 0 1 0 7z"/></svg> Sozlamalar</button></div>
   <div class="wrap hero"><h2>Oylik daftari</h2><div class="tot" id="tot"></div></div>
 </header>
 <main class="wrap">
   <div id="warn" class="note" role="alert" hidden></div>
   <section id="vList"></section>
+  <section id="vSet" class="st" hidden></section>
 </main>
 </div>
 
@@ -67,7 +75,7 @@ const JOBS = { bichuvchi: ['✂️', 'Bichuvchi'], tikuvchi: ['🧵', 'Tikuvchi'
 const $ = i => document.getElementById(i);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
-let sb, me, workers = {}, tt;
+let sb, me, workers = {}, tt, paid = null;
 const list = () => Object.values(workers).sort((a, b) => a.name.localeCompare(b.name));
 function toast(m) { $('toast').textContent = m; $('toast').hidden = false; clearTimeout(tt); tt = setTimeout(() => $('toast').hidden = true, 2500); }
 function warn(m) { $('warn').hidden = !m; $('warn').textContent = m || ''; }
@@ -105,6 +113,56 @@ function render() {
   $('vList').innerHTML = `<div class="dhead"><b>Ishchilar: ${all.length} ta</b><button type="button" class="acc" id="add">+ Odam qoʻshish</button></div>`
     + (all.length ? all.map(w => { const j = JOBS[w.job] || ['', '—']; return `<button class="wk" type="button" data-w="${esc(w.id)}"><b>${esc(w.name)}</b><span class="job">${j[0]} ${j[1]}</span></button>`; }).join('')
       : '<p class="empty">Hali hech kim yoʻq. «+ Odam qoʻshish» tugmasini bosing.</p>');
+}
+
+/* ---------- sozlamalar ---------- */
+const phoneFmt = d => /^\d{12}$/.test(d) ? `+${d.slice(0, 3)} ${d.slice(3, 5)} ${d.slice(5, 8)} ${d.slice(8, 10)} ${d.slice(10)}` : d;
+const dstr = d => d.split('-').reverse().join('.');
+const today = () => new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Tashkent' }).format(new Date());
+function showSet(on) { $('vList').hidden = on; $('vSet').hidden = !on; if (on) renderSet(); else render(); scrollTo(0, 0); }
+function renderSet() {
+  const login = DEMO ? '' : phoneFmt(String(me.user_metadata?.phone || (me.email || '').split('@')[0]));
+  const left = paid ? Math.round((Date.parse(paid) - Date.parse(today())) / 864e5) : 0;
+  $('vSet').innerHTML = `<button class="back" type="button" id="back">‹ Orqaga</button><h2>Sozlamalar</h2>
+    <h3>Sex nomi</h3>
+    <form class="row2" id="fShop"><input id="sShop" aria-label="Sex nomi" maxlength="60" value="${esc($('shopTitle').textContent)}"><button type="submit" class="acc">Saqlash</button></form>
+    ${DEMO ? '' : `<h3>Hisob</h3><p class="s">Login: <b>${esc(login)}</b></p>${paid ? `<p class="s">Muddat: <b>${dstr(paid)}</b> gacha (${left} kun qoldi)</p>` : ''}
+    ${CFG.phone ? `<a class="paycall" href="tel:${esc(CFG.phone)}">📞 Toʻlov va yordam uchun qoʻngʻiroq</a>` : ''}
+    <h3>Xavfsizlik</h3><button type="button" id="pw" style="width:100%">Parolni oʻzgartirish</button>`}
+    <button type="button" id="out" style="width:100%;margin-top:10px;color:var(--acc)">Chiqish</button>`;
+}
+async function saveShop(e) {
+  e.preventDefault();
+  const shop = $('sShop').value.trim(), b = e.target.querySelector('button'); if (!shop) return toast('Nomini yozing');
+  if (DEMO) localStorage.setItem(DKEY + '-shop', shop);
+  else {
+    b.disabled = true; let error;
+    try { const r = await sb.auth.updateUser({ data: { shop } }); error = r.error; if (!error) me = r.data.user; } catch (x) { error = x; }
+    b.disabled = false; if (error) return toast('Saqlanmadi: ' + error.message);
+  }
+  $('shopTitle').textContent = shop; toast('Saqlandi');
+}
+function pwForm() {
+  $('sh').innerHTML = `<h2>Yangi parol</h2><form id="f" novalidate>
+    <label class="f"><span>Yangi parol (kamida 6 ta belgi)</span><input id="p1" type="password" autocomplete="new-password"></label>
+    <label class="f"><span>Yana bir marta yozing</span><input id="p2" type="password" autocomplete="new-password"></label>
+    <div class="aerr" id="fE" role="alert"></div>
+    <div class="g2"><button type="button" id="fC">Bekor</button><button type="submit" class="acc" id="fGo">Saqlash</button></div></form>`;
+  $('ov').hidden = false; $('fC').onclick = close; $('f').oninput = () => { $('fE').textContent = ''; };
+  $('f').onsubmit = async e => {
+    e.preventDefault(); const a = $('p1').value;
+    if (a.length < 6) return $('fE').textContent = 'Kamida 6 ta belgi yozing';
+    if (a !== $('p2').value) return $('fE').textContent = 'Ikkala parol bir xil emas';
+    $('fGo').disabled = true; let error;
+    try { error = (await sb.auth.updateUser({ password: a })).error; } catch (x) { error = x; }
+    if (error) { if ($('fGo')) { $('fGo').disabled = false; $('fE').textContent = /different|same/i.test(error.message) ? 'Bu eski parol. Boshqasini yozing' : 'Oʻzgarmadi: ' + error.message; } return; }
+    close(); toast('Parol oʻzgardi');
+  };
+}
+async function logout() {
+  if (!confirm('Chiqasizmi? Yozuvlar oʻchmaydi.')) return;
+  if (!DEMO) await sb.auth.signOut({ scope: 'local' });
+  location.replace('../../');
 }
 
 /* ---------- odam qoʻshish / oʻzgartirish ---------- */
@@ -145,7 +203,13 @@ $('vList').addEventListener('click', e => {
 });
 $('ov').addEventListener('click', e => { if (e.target.id === 'ov') close(); });
 document.addEventListener('keydown', e => { if (e.key === 'Escape') close(); });
-$('out').onclick = async () => { if (!DEMO) await sb.auth.signOut({ scope: 'local' }); location.replace('../../'); };
+$('gear').onclick = () => showSet(true);
+$('vSet').addEventListener('submit', e => { if (e.target.id === 'fShop') saveShop(e); });
+$('vSet').addEventListener('click', e => {
+  if (e.target.closest('#back')) return showSet(false);
+  if (e.target.closest('#pw')) return pwForm();
+  if (e.target.closest('#out')) logout();
+});
 
 /* ---------- kirish ---------- */
 async function start(user) {
@@ -154,14 +218,14 @@ async function start(user) {
   me = user;
   const { data: sub, error } = await sb.from('subscriptions').select('*').eq('merchant_id', me.id).maybeSingle();
   if (error) { me = null; $('authMsg').textContent = 'Ulanib boʻlmadi: ' + error.message; return; }
-  const today = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Tashkent' }).format(new Date());
-  if (!sub || !sub.paid_until || sub.paid_until < today || sub.app !== APP) return location.replace('../../');
-  $('shopTitle').textContent = sub.shop || me.user_metadata?.shop || 'Tikuv sexi';
+  if (!sub || !sub.paid_until || sub.paid_until < today() || sub.app !== APP) return location.replace('../../');
+  paid = sub.paid_until;
+  $('shopTitle').textContent = me.user_metadata?.shop || sub.shop || 'Tikuv sexi';
   try { await load(); } catch (e) { me = null; $('authMsg').textContent = 'Maʼlumot yuklanmadi: ' + e.message; return; }
   $('auth').hidden = true; $('app').hidden = false; render();
 }
 if (DEMO) {
-  $('shopTitle').textContent = 'Sinov'; load(); $('auth').hidden = true; $('app').hidden = false; render();
+  $('shopTitle').textContent = localStorage.getItem(DKEY + '-shop') || 'Sinov'; load(); $('auth').hidden = true; $('app').hidden = false; render();
   warn('Sinov rejimi: yozganlaringiz faqat shu telefonda saqlanadi.');
 } else if (!window.supabase || !CFG.url) { $('authMsg').textContent = 'Sozlamalar topilmadi'; }
 else {
