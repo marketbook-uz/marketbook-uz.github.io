@@ -22,8 +22,7 @@ window.DAFTAR_CONFIG = {
   primePlans: [{ name: 'Prime 2 ойлик', price: '$100' }, { name: 'Prime 6 ойлик', price: '$250' }, { name: 'Prime 1 йиллик', price: '$420', best: true }],
   apps: [
     { id: 'qarz', name: 'Qarz daftari (kalpachok)' },
-    { id: 'xalat', name: 'Xalat doʻkoni (tovarlar va razmerlar)' },
-    { id: 'oylik', name: 'MEDGO oylik (tikuv sexi)' }
+    { id: 'xalat', name: 'Xalat doʻkoni (tovarlar va razmerlar)' }
   ],
   // Мослаб ясаш (бир марталик). Бўш қолдирсангиз кўринмайди.
   setup: 'Дастурни ишингизга мослаб ясаш: $60 (бир марта). 1 йиллик тарифда — бепул.'

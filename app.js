@@ -756,7 +756,8 @@ async function startApp(user) {
   $('blank').hidden = true;
   try { if (!(await checkSub())) return showLock(); }
   catch (e) { $('auth').hidden = false; txt('aErr', 'Уланиб бўлмади: ' + u(e.message || e) + '. Интернетни текширинг.'); me = null; return; }
-  if (!myApp) return showBlank();
+  // Рўйхатда йўқ (ўчирилган) илова: 404 ўрнига «тайёрланмоқда» саҳифаси
+  if (!myApp || (myApp !== 'qarz' && !(CFG.apps || []).some(a => a.id === myApp))) return showBlank();
   if (myApp !== 'qarz') { location.replace('apps/' + encodeURIComponent(myApp) + '/'); return; }
   $('app').hidden = false; render(); remindSub();
   try { sb.rpc('daftar_is_admin').then(({ data }) => { isAdmin = data === true; if (view === 'settings') render(); }, () => {}); } catch (e) {}
