@@ -1,5 +1,5 @@
 /* Yangi yil bezagi: 15-dekabrdan 10-yanvargacha o'zi chiqadi va o'zi yo'qoladi (Toshkent vaqti).
-   Qor, girlyanda, archa va sanoq: ilovalar tepasida, kirish va obuna sahifalarida, admin panelda. Qahramon tepadan o'tib archa tagiga sovg'a tashlaydi va qorbobo yasaydi (bir marta; archadagi tabrik yopilsa, qaytadan).
+   Qor, girlyanda, archa va sanoq: ilovalar tepasida, kirish va obuna sahifalarida, admin panelda. Qahramon tepadan chang'ida o'tib archa tagiga sovg'a tashlaydi va qorbobo yasaydi (bir marta; archadagi tabrik yopilsa, qaytadan).
    Foydalanuvchi yozuvni bosib o'chirib-yoqa oladi. Sinash: ?ny=2027-01-01 */
 (function () {
   const q = new URLSearchParams(location.search).get('ny');
@@ -23,7 +23,7 @@
   const css = document.createElement('style');
   css.textContent = `.ny-h{position:relative}.ny-h>.wrap,.ny-h>.abox{position:relative;z-index:1}
 .ny-in{position:absolute;inset:0;overflow:hidden;pointer-events:none}.ny-in canvas{position:absolute;inset:0;width:100%;height:100%}
-.ny-g{position:absolute;top:0;left:0;width:100%;height:30px}header.ny-h.ny{padding-top:14px;padding-bottom:56px}section.ny-h.ny{padding-bottom:124px!important}
+.ny-g{position:absolute;top:0;left:0;width:100%;height:30px}header.ny-h.ny{padding-top:14px;padding-bottom:56px}section.ny-h.ny{padding-bottom:124px!important}#deny.ny-h{background:#111;min-height:100vh;box-sizing:border-box;padding:24px 16px}#deny[hidden]{display:none}
 .ny-f{position:absolute;inset:0;width:100%;height:100%;z-index:2;pointer-events:none}
 .ny-g circle{animation:nyb 1.6s ease-in-out infinite}.ny-g circle:nth-of-type(3n+1){animation-delay:.5s}.ny-g circle:nth-of-type(3n+2){animation-delay:1s}
 @keyframes nyb{50%{opacity:.35}}
@@ -118,9 +118,17 @@
     });
     if (t < t3) {
       const x = t < t1 ? -30 + v * t : t < t2 ? tx : tx + v * (t - t2), stop = t >= t1 && t < t2, k = (t - t1) % .4 < .22;
-      c.fillStyle = 'rgba(255,255,255,.85)'; for (let i = 0; i < 6; i++) { const a = ((t * 2 + i / 6) % 1); c.globalAlpha = .85 * (1 - a); c.beginPath(); c.arc(x - (stop ? (i - 2.5) * 5 : a * 34) * S, top + 2 + Math.sin(i * 2) * 2, (4.5 - a * 2) * S, 0, 7); c.fill(); } c.globalAlpha = 1;
-      if (t < t2 - .5) { c.fillStyle = '#b5652b'; c.strokeStyle = '#fff'; c.lineWidth = 1.5; c.beginPath(); c.arc(x - 13 * S, top - 15 * S, 9 * S, 0, 7); c.fill(); c.stroke(); }
-      hero(c, x, top - (stop ? 0 : Math.abs(Math.sin(t * 14)) * 2 * S), p, stop ? { r: k, l: !k } : { walk: t, dir: 1 }); return;
+      // chang'ida: oyoq ostida qorli iz, qo'lida tayoqchalar, archa ustida to'xtab qor sachratadi
+      const tilt = stop ? 0 : .07 + Math.sin(t * 5) * .03, push = stop ? 0 : Math.sin(t * 5), y0 = top - (stop ? 0 : Math.abs(Math.sin(t * 2.5)) * 2.5 * S);
+      const tr = c.createLinearGradient(x - 95 * S, 0, x, 0); tr.addColorStop(0, 'rgba(255,255,255,0)'); tr.addColorStop(1, 'rgba(255,255,255,.9)');
+      c.strokeStyle = tr; c.lineWidth = 1.6 * S; for (const d of [1.5, 5]) { c.beginPath(); c.moveTo(x - 95 * S, top + d * S); c.lineTo(x - 8 * S, top + d * S); c.stroke(); }
+      c.fillStyle = '#fff'; for (let i = 0; i < 7; i++) { const a = (t * 2.2 + i / 7) % 1, d = stop ? Math.max(0, 1 - (t - t1) * 1.6) : .8; c.globalAlpha = d * (1 - a); c.beginPath(); c.arc(x + (stop ? 14 + a * 16 : -16 - a * 26) * S, top + (2 - Math.sin(a * 3) * (stop ? 13 : 7) * (.5 + i % 3 * .3)) * S, (2.6 - a * 1.4) * S, 0, 7); c.fill(); } c.globalAlpha = 1;
+      c.save(); c.translate(x, y0); c.rotate(tilt); c.lineCap = c.lineJoin = 'round';
+      if (t < t2 - .5) { c.fillStyle = '#b5652b'; c.strokeStyle = '#fff'; c.lineWidth = 1.5; c.beginPath(); c.arc(-13 * S, -15 * S, 9 * S, 0, 7); c.fill(); c.stroke(); }
+      for (const [w1, col] of [[5.4, '#fff'], [3, '#2a7de1']]) for (const d of [[-3, -1], [2, 2.6]]) { c.strokeStyle = col; c.lineWidth = w1 * S; c.beginPath(); c.moveTo((-19 + d[0]) * S, d[1] * S); c.lineTo((17 + d[0]) * S, d[1] * S); c.quadraticCurveTo((23 + d[0]) * S, d[1] * S, (24 + d[0]) * S, (d[1] - 6) * S); c.stroke(); }
+      hero(c, 0, -1.5 * S, p, stop ? { r: k, l: !k } : { dir: 1 });
+      if (!stop) for (const [w1, col] of [[3.4, '#fff'], [1.6, '#4a3425']]) { c.strokeStyle = col; c.lineWidth = w1 * S; c.beginPath(); c.moveTo(12.5 * S, -11 * S); c.lineTo((6 - push * 9) * S, 3 * S); c.stroke(); }
+      c.restore(); return;
     }
     // 2) pastda uchta qor to'pini yumalatib, qorbobo yasaydi
     const R1 = 12 * S, R2 = 9 * S, R3 = 6.8 * S, sx = Math.max(60 * S, tx - tw / 2 - 36 * S), home = sx - R1 - 18 * S, back = Math.max(18 * S, sx - 105 * S);
@@ -204,7 +212,7 @@
       if (kind === 'app' && md <= '01-03' && get('ny-wish') !== String(year) && !isOff()) { set('ny-wish', String(year)); setTimeout(() => wish(), 500); }
     }).observe(host);
   }
-  document.querySelectorAll('#auth,#lock,#blank').forEach(h => { if (h.querySelector('.abox')) scene(h, 'page'); });
+  document.querySelectorAll('#auth,#lock,#blank,#deny').forEach(h => { if (h.querySelector('.abox')) scene(h, 'page'); });
   const head = document.querySelector('header');
   if (head) { if (head.classList.contains('adm')) scene(head, 'adm'); else if (head.querySelector('.hero')) scene(head, 'app'); }
 })();
