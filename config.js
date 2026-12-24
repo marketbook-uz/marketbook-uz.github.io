@@ -23,7 +23,7 @@ window.DAFTAR_CONFIG = {
   apps: [
     { id: 'qarz', name: 'Qarz daftari (kalpachok)' },
     { id: 'xalat', name: 'Xalat doʻkoni (tovarlar va razmerlar)' },
-    { id: 'oylik', name: 'Oylik daftari (tikuv sexi)' }
+    { id: 'oylik', name: 'MEDGO oylik (tikuv sexi)' }
   ],
   // Мослаб ясаш (бир марталик). Бўш қолдирсангиз кўринмайди.
   setup: 'Дастурни ишингизга мослаб ясаш: $60 (бир марта). 1 йиллик тарифда — бепул.'
