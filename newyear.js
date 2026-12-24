@@ -344,6 +344,34 @@
   }
 
   // Sayr: qahramon alohida qatlamda sahifadagi bo'lim va qatorlar ustida yuradi. Hech narsani bosmaydi, tegishni to'smaydi
+  // Transportlar rasmi. f = 0: qahramon orqasi, f = 1: oldi. Qahramon qancha balandda turishini qaytaradi
+  function vehicle(c, n, p, t, f) {
+    const R = (x, y, w, h, col) => { c.fillStyle = col; c.fillRect(x * p, y * p, w * p, h * p); }, O = (x, y, r, col) => { c.fillStyle = col; c.beginPath(); c.arc(x * p, y * p, r * p, 0, 7); c.fill(); };
+    const L = (a, b, d, e, col, w) => { c.strokeStyle = col; c.lineWidth = w || 1; c.beginPath(); c.moveTo(a * p, b * p); c.lineTo(d * p, e * p); c.stroke(); };
+    const E = (x, y, a, b, col) => { c.fillStyle = col; c.beginPath(); c.ellipse(x * p, y * p, a * p, b * p, 0, 0, 7); c.fill(); };
+    if (n === 'ski') { if (f) { R(-9.6, -1.4, 20, 2.4, '#fff'); R(-9, -.8, 18, 1.3, '#2a7de1'); R(9, -2, 1.4, 1.8, '#2a7de1'); L(-7, -7, -10, 0, '#6b7280', 1.6); L(7, -7, 5, 0, '#6b7280', 1.6); } return 1; }
+    if (n === 'skate') { if (f) { R(-9.6, -4.2, 19.2, 2.6, '#fff'); R(-9, -3.6, 18, 1.5, '#8b3fd9'); for (const w of [-5.5, 5.5]) { O(w, -1.2, 1.5, '#fff'); O(w, -1.2, 1.1, '#ffb020'); } } return 3.6 * p; }
+    if (n === 'ball') { if (!f) ball(c, 0, -8 * p, 8 * p, t * 4); return 15.4 * p; }
+    if (n === 'plane') {
+      if (!f) return 4 * p; E(-1, -4, 16, 5.4, '#fff'); E(-1, -4, 15.3, 4.7, '#e0263c'); R(-17, -11, 4, 7, '#fff'); R(-16.4, -10.4, 2.8, 6.4, '#c4162f'); R(-6, -3.6, 13, 2.4, '#fff'); R(-5.4, -3.1, 11.8, 1.4, '#ffd23f');
+      const q = Math.abs(Math.sin(t * 34)) * 6 + 1; R(14, -4.8, 1.8, 1.6, '#333'); R(15.6, -4 - q, .9, q * 2, 'rgba(90,100,115,.75)'); return 4 * p;
+    }
+    if (n === 'rocket') {
+      if (f) return 6 * p; const q = 5 + Math.abs(Math.sin(t * 25)) * 5; for (const [k, col] of [[1, '#ff5a1f'], [.55, '#ffd23f']]) { c.fillStyle = col; c.beginPath(); c.moveTo(-13 * p, -5.6 * p); c.lineTo((-13 - q * k) * p, -3.4 * p); c.lineTo(-13 * p, -1.2 * p); c.fill(); }
+      R(-13.6, -7.2, 24, 7.6, '#c9d3df'); R(-13, -6.6, 23, 6.4, '#fff'); R(-13, -3.9, 23, 1.2, '#2a7de1'); c.fillStyle = '#e0263c'; c.beginPath(); c.moveTo(10 * p, -6.6 * p); c.lineTo(17.5 * p, -3.4 * p); c.lineTo(10 * p, -.2 * p); c.fill(); R(-13, -9.4, 4, 3, '#e0263c'); R(-13, -.4, 4, 3, '#e0263c'); return 6 * p;
+    }
+    if (n === 'hot') {
+      if (f) { R(-7.6, -7.6, 15.2, 8.2, '#fff'); R(-7, -7, 14, 7, '#a8622c'); R(-7, -4.8, 14, .8, '#7c431a'); R(-7, -2.4, 14, .8, '#7c431a'); R(-7.6, -7.6, 15.2, 1.5, '#d98a45'); return 2 * p; }
+      L(-6.5, -7, -10, -29, '#6b7280', 1.2); L(6.5, -7, 10, -29, '#6b7280', 1.2); O(0, -36, 15.6, '#fff'); O(0, -36, 15, '#e0263c'); E(0, -36, 10, 15, '#ffd23f'); E(0, -36, 5, 15, '#e0263c'); R(-6, -22.6, 12, 1.8, '#fff'); return 2 * p;
+    }
+    if (n === 'bunch') { if (!f) [[-8, -27, '#4cc9f0'], [8, -27, '#3ddc97'], [-4, -33, '#ffd23f'], [5, -34, '#b98cff'], [0, -27, '#ff5d8f']].forEach(([a, b, col], i) => { const w = Math.sin(t * 2 + i) * .8; L(a + w, b, 0, -12, '#6b7280'); O(a + w, b, 5.3, '#fff'); O(a + w, b, 4.8, col); O(a + w - 1.6, b - 1.6, 1.1, 'rgba(255,255,255,.7)'); }); return 0; }
+    if (n === 'umb') { if (!f) { L(6.5, -8, 6.5, -24, '#5b3a1e', 2); for (let i = 0; i < 6; i++) { c.fillStyle = i % 2 ? '#fff' : '#2a7de1'; c.beginPath(); c.moveTo(6.5 * p, -23 * p); c.arc(6.5 * p, -23 * p, 12 * p, Math.PI + i * Math.PI / 6, Math.PI + (i + 1) * Math.PI / 6); c.fill(); } } return 0; }
+    if (n === 'para' && !f) {
+      const Z = 13 * p, cy = -27 * p; for (const k of [-1, -.4, .4, 1]) L(k * 13, -27, k < 0 ? -6 : 6, -9, '#6b7280');
+      for (let i = 0; i < 6; i++) { c.fillStyle = i % 2 ? '#fff' : '#e0263c'; c.beginPath(); c.moveTo(0, cy); c.arc(0, cy, Z, Math.PI + i * Math.PI / 6, Math.PI + (i + 1) * Math.PI / 6); c.fill(); } c.strokeStyle = 'rgba(0,0,0,.25)'; c.lineWidth = 1; c.beginPath(); c.arc(0, cy, Z, Math.PI, 0); c.closePath(); c.stroke();
+    }
+    return 0;
+  }
   const FLOOR = 'floor', SNOW = 'snow';
   let typed = 0; for (const e of ['input', 'focusin', 'keydown']) document.addEventListener(e, () => { typed = Date.now(); }, true);
   function roam(host, kind, x, y, p) {
@@ -355,8 +383,8 @@
     // Qahramonning o'z manzili bor: bo'lim ('v-shop') yoki mijoz/mahsulot sahifasi ('c:id'). Odam boshqa ekranga o'tsa, u ergashmaydi — o'z joyida qoladi
     const ROW = '[data-c],[data-it]', ids = new Set(), multi = kind !== 'page' && !!document.querySelector('#v-client,#vItem');
     const scr = () => { if (!multi) return 'x'; const s = [...document.querySelectorAll('main>section')].find(e => !e.hidden); return !s ? 'x' : s.id === 'v-client' || s.id === 'vItem' ? 'c:' + s.dataset.id : s.id; };
-    let place = scr(), shown = true, awayT = 0, stays = 3 + Math.floor(Math.random() * 5);
-    const settle = to => { place = lay.dataset.p = to; shown = false; aside = false; awayT = rnd(10, 28); };
+    let place = scr(), shown = true, awayT = 0, stays = 10 + Math.floor(Math.random() * 6);
+    const settle = to => { place = lay.dataset.p = to; shown = false; aside = false; awayT = to === 'off' ? rnd(1, 2.5) : rnd(6, 14); };
     const homes = () => { document.querySelectorAll(ROW).forEach(e => ids.add(e.dataset.c || e.dataset.it)); const tabs = [...document.querySelectorAll('#tabs [data-v]')].map(b => 'v-' + b.dataset.v), c = [...ids].map(i => 'c:' + i).sort(() => Math.random() - .5).slice(0, 4); return (tabs.length ? tabs : ['vList']).concat(c); };
     // So'nggi borgan 6 joyiga darrov qaytmaydi
     const fresh = a => { const f = a.filter(e => !seen.includes(e)), e = any(f.length ? f : a); if (e) seen = [e, ...seen].slice(0, 6); return e; };
@@ -388,6 +416,18 @@
       if (ok) return [jump(e, span(e)[0] + 20)];
       return [() => { const x0 = x; at = null; return { d: .1 + Math.abs(x0 + 60) / 420, f: u => { x = lerp(x0, -60, u); return { walk: t * 1.8, dir: -1 }; } }; }];
     }
+    const hello = () => stay(1.5, k => ({ r: k % .4 < .2 })); // qo'l silkitib salomlashadi
+    // Transport: ekrandan chiqmasdan u chetdan bu chetga o'tadi va qaytadi
+    const soft = u => u * u * (3 - 2 * u), EDGE = 40;
+    const ride = (n, a, b) => { view.ride = n; view.face = b < a ? -1 : 1; return n === 'ball' ? { walk: t * 1.5 } : n === 'ski' ? { l: t % .7 < .35, r: t % .7 >= .35 } : n === 'skate' ? { l: 1 } : n === 'rocket' ? { r: 1 } : {}; };
+    const roll = (n, to, v) => () => { const a = x, b = to(); return { d: Math.max(.1, Math.abs(b - a) / v), g: 1, f: u => { x = lerp(a, b, soft(u)); return ride(n, a, b); } }; };
+    const ground = n => { const v = { ski: 150, skate: 135, ball: 75, sled: 160 }[n], l = x < W() / 2, A = () => EDGE, B = () => W() - EDGE, go = [stay(.3, () => ({ l: 1, r: 1 })), roll(n, l ? B : A, v), roll(n, l ? A : B, v), roll(n, () => rnd(.3, .7) * W(), v), stay(.6, () => ({ l: 1, r: 1 }))]; return at && wide(at) ? go : [jump(any(places().filter(wide)) || FLOOR), ...go]; };
+    const fly = (n, X, Y, v, wob) => () => { const a = x, b = X(), y0 = y, y1 = Y(); at = null; return { d: Math.max(.6, Math.hypot(b - a, y1 - y0) / v), f: (u, k) => { x = lerp(a, b, soft(u)); y = lerp(y0, y1, soft(u)) + Math.sin(k * 2.2) * wob * Math.sin(u * 3.1416); view.rot = n === 'plane' || n === 'rocket' ? Math.max(-.3, Math.min(.3, (y1 - y0) / (Math.abs(b - a) + 60) * (b < a ? -.4 : .4))) : Math.sin(k * 1.8) * .05; return ride(n, a, b); } }; };
+    // Tushadigan joy: X ostidagi biror qator yoki yer
+    const land = (n, v) => () => { const a = x, y0 = y, X = (n === 'para' || n === 'umb' ? x < W() / 2 ? rnd(.62, .88) : rnd(.12, .38) : rnd(.2, .8)) * W(), e = any(places().filter(q => { const s = span(q); return s[0] < X - 8 && s[1] > X + 8 && top(q) > y0 + 20; })) || FLOOR; at = null; return { d: Math.max(1, Math.hypot(X - a, top(e) - y0) / v), f: (u, k) => { if (e !== FLOOR && e !== SNOW && gone(e)) return null; const w = Math.sin(k * 1.6) * (1 - u); x = lerp(a, X, soft(u)) + w * (n === 'para' || n === 'umb' ? 12 : 0); y = lerp(y0, top(e), n === 'para' || n === 'umb' ? u : soft(u)); if (n === 'para' || n === 'umb') view.rot = w * .16; const o = ride(n, a, X); return n === 'para' ? { l: 1, r: 1 } : n === 'umb' ? { r: 1 } : o; }, end: () => { at = e; } }; };
+    const air = n => { const v = { plane: 150, rocket: 190, hot: 60 }[n], l = x < W() / 2, Y = () => H() * rnd(.2, .6), A = () => EDGE, B = () => W() - EDGE; return [fly(n, l ? B : A, Y, v, 14), fly(n, l ? A : B, Y, v, 14), land(n, v), stay(.6, () => ({ l: 1, r: 1 }))]; };
+    // Sharlar bilan ko'tarilib, tepadan parashyut yoki soyabonda tushadi
+    const upDown = n => [stay(.4, () => ({ l: 1, r: 1 })), fly('bunch', () => Math.min(W() - EDGE, Math.max(EDGE, x + rnd(-110, 110))), () => 115, 95, 6), land(n, 85), stay(.6, () => ({ r: 1 }))];
     const front = e => box(e).bottom - 4, mid = e => (span(e)[0] + span(e)[1]) / 2;
     const rowKey = e => 'c:' + (e.dataset.c || e.dataset.it);
     // Boshqa joyga ko'chadi: bo'lim tugmasidan yoki mijoz qatoridan ichiga kirib ketadi
@@ -400,16 +440,17 @@
     };
     // Odam turgan ekranga o'zi kirib keladi: qayerdan kelgan bo'lsa, o'sha tugma yoki qatordan chiqadi
     function arrive(from) {
-      shown = true; stays = 4 + Math.floor(Math.random() * 6); step = null; at = null; const id = CSS.escape(from.slice(2)), b = from[0] === 'v' && root.querySelector(`#tabs [data-v="${id}"]`), r = from[0] === 'c' && root.querySelector(`[data-c="${id}"],[data-it="${id}"]`);
+      shown = true; stays = 10 + Math.floor(Math.random() * 6); step = null; at = null; const id = CSS.escape(from.slice(2)), b = from[0] === 'v' && root.querySelector(`#tabs [data-v="${id}"]`), r = from[0] === 'c' && root.querySelector(`[data-c="${id}"],[data-it="${id}"]`);
       if (b && fits(b)) { queue = [() => ({ d: .6, f: u => { x = mid(b); y = front(b); view.scale = .1 + u * .9; view.alpha = u; return { r: 1 }; } }), drop, stay(.8, k => ({ r: k % .4 < .2 }))]; return; }
-      if (r && fits(r) && box(r).bottom < H()) { const X = room(r); queue = [sitIn(r, X, 1.6, false), out(r, X)]; return; }
-      at = any(places().filter(wide)) || FLOOR; const L = Math.random() < .5; x = L ? -40 : W() + 40; queue = [walk(() => rnd(.2, .8) * W(), Math.random() < .5)];
+      if (r && fits(r) && box(r).bottom < H()) { const X = room(r); queue = [sitIn(r, X, 1.6, false), out(r, X), hello()]; return; }
+      const L = Math.random() < .5; if (Math.random() < .5) { x = L ? -60 : W() + 60; y = H() * rnd(.25, .5); queue = [...air(any(['plane', 'rocket', 'hot'])), hello()]; return; }
+      at = any(places().filter(wide)) || FLOOR; x = L ? -40 : W() + 40; queue = [walk(() => rnd(.2, .8) * W(), Math.random() < .5)];
     }
     // Odam uning ustiga kirib keldi: u shu yerda allaqachon o'z ishi bilan
     function found() {
-      shown = true; stays = 3 + Math.floor(Math.random() * 6); step = null; at = null; const R = rooms();
-      if (R.length && Math.random() < .5) { const e = fresh(R), X = room(e); x = X; queue = [sitIn(e, X, rnd(3, 6), Math.random() < .5), out(e, X)]; return; }
-      at = fresh(places().filter(e => e !== SNOW)) || FLOOR; x = spot(at); y = top(at); queue = [stay(rnd(.8, 2), k => ({ dir: k < .8 ? 1 : -1 }))];
+      shown = true; stays = 10 + Math.floor(Math.random() * 6); step = null; at = null; const R = rooms();
+      if (R.length && Math.random() < .5) { const e = fresh(R), X = room(e); x = X; queue = [sitIn(e, X, rnd(2.5, 4), false), out(e, X), hello()]; return; }
+      at = fresh(places().filter(e => e !== SNOW)) || FLOOR; x = spot(at); y = top(at); queue = [hello()];
     }
     const DO = {
       wander: () => [walk(() => spot(at)), stay(rnd(.4, 1.4), () => ({}))],
@@ -438,12 +479,10 @@
       into: () => { const R = rooms(); if (!R.length) return DO.hop(); const e = fresh(R), X = room(e), z = Math.random() < .5; return [...dive(e, X), sitIn(e, X, rnd(4, 8), z), hide(), out(e, X), Math.random() < .5 ? drop : stay(.6, k => ({ r: k % .3 < .15 }))]; },
       // bir qatordan kirib, boshqa qatorlardan mo'ralaydi
       mole: () => { const R = rooms(); if (R.length < 2) return DO.hop(); const a = fresh(R), go = dive(a, room(a)); let e = a, X = 0; for (let i = 2 + Math.floor(Math.random() * 3); i--;) { e = fresh(R); X = room(e); go.push(sitIn(e, X, rnd(1.2, 2.4), false), hide()); } return [...go, out(e, X), stay(.5, () => ({ l: 1, r: 1 }))]; },
-      // bir chetdan chiqib, boshqa chetdan kiradi
-      edge: () => { const right = Math.random() < .5, W0 = W(), go = [walk(() => right ? W0 + 40 : -40, 1), () => { const e = any(places().filter(wide)) || FLOOR; at = e; x = right ? -40 : W0 + 40; return { d: rnd(.3, 1), g: 1, f: () => ({}) }; }, walk(() => rnd(.2, .8) * W0)]; return at && wide(at) ? go : [jump(FLOOR), ...go]; },
-      // chetdan chiqib, tepadan parashyutda tushadi
-      para: () => { const right = Math.random() < .5, go = [walk(() => right ? W() + 40 : -40, 1), () => { const X = rnd(.15, .85) * W(), e = any(places().filter(q => span(q)[0] < X && span(q)[1] > X)) || FLOOR; at = null; return { d: Math.max(2.5, (top(e) + 60) / 95), f: (u, k) => { if (e !== FLOOR && e !== SNOW && !e.isConnected) return null; x = X + Math.sin(k * 1.6) * 16 * (1 - u); y = lerp(-20, top(e), u); view.para = 1; view.rot = Math.sin(k * 1.6) * .16 * (1 - u); return { l: 1, r: 1 }; }, end: () => { at = e; } }; }, stay(.8, () => ({ r: 1 }))]; return at && wide(at) ? go : [jump(FLOOR), ...go]; }
+      ski: () => ground('ski'), skate: () => ground('skate'), ball: () => ground('ball'), sled: () => ground('sled'),
+      plane: () => air('plane'), rocket: () => air('rocket'), hot: () => air('hot'), para: () => upDown('para'), umb: () => upDown('umb')
     };
-    const only = Q.get('nya'), fast = +Q.get('nyx') || 1, names = Object.keys(DO).concat('into', 'into', 'mole', 'hang', 'enter', 'hop', 'para').filter(n => !multi || n !== 'enter');
+    const only = Q.get('nya'), fast = +Q.get('nyx') || 1, names = Object.keys(DO).concat('into', 'into', 'mole', 'hang', 'enter', 'hop').filter(n => !multi || n !== 'enter');
     function plan() {
       if (leaving) { const go = [walk(() => x > W() / 2 ? W() + 40 : -40, 1), () => { kill(); return null; }]; return at && wide(at) ? go : [jump(FLOOR), ...go]; }
       if (multi && (only === 'go' || !only && --stays < 0)) { lay.dataset.m = 'go'; return go(); }
@@ -464,7 +503,7 @@
       if (!shown) {
         if (leaving) return kill(); awayT -= dt * fast;
         if (s === place) found();
-        else if (awayT <= 0) { const from = place, all = homes().filter(h => h !== from && h !== s); if (!multi || !all.length || Math.random() < .4) { place = lay.dataset.p = s; arrive(from); } else settle(any(all)); }
+        else if (awayT <= 0) { const from = place, all = homes().filter(h => h !== from && h !== s); if (!multi || from === 'off' || !all.length || Math.random() < .6) { place = lay.dataset.p = s; arrive(from); } else settle(any(all)); }
         if (!shown) { c.clearRect(0, 0, 160, 210); return; }
       }
       const busyNow = typing();
@@ -480,17 +519,15 @@
       p = Math.max(2, p - dt * 1.5); const v = view;
       cv.style.transform = `translate(${x - OX + (v.dx || 0)}px,${y - OY + (v.dy || 0)}px)`; c.clearRect(0, 0, 160, 210); if (v.alpha === 0) return;
       c.save(); if (v.clip != null) { c.beginPath(); c.rect(0, 0, 160, v.clip - y + OY); c.clip(); } c.globalAlpha = v.alpha == null ? 1 : v.alpha; c.translate(OX, OY); if (v.scale) c.scale(v.scale, v.scale);
-      if (v.rot) { const k = v.pivot ? -9.4 * p : v.para ? -34 * p : -7 * p; c.translate(0, k); c.rotate(v.rot); c.translate(0, -k); }
-      if (v.para) {
-        const R = 13 * p, cy = -27 * p; c.strokeStyle = '#6b7280'; c.lineWidth = 1; for (const k of [-1, -.4, .4, 1]) { c.beginPath(); c.moveTo(k * R, cy); c.lineTo(k < 0 ? -6 * p : 6 * p, -9 * p); c.stroke(); }
-        for (let i = 0; i < 6; i++) { c.fillStyle = i % 2 ? '#fff' : '#e0263c'; c.beginPath(); c.moveTo(0, cy); c.arc(0, cy, R, Math.PI + i * Math.PI / 6, Math.PI + (i + 1) * Math.PI / 6); c.fill(); } c.strokeStyle = 'rgba(0,0,0,.25)'; c.beginPath(); c.arc(0, cy, R, Math.PI, 0); c.closePath(); c.stroke();
-      }
-      if (t % 3.3 < .14) o.blink = 1; if (v.swing != null) o.walk = v.swing * .35; hero(c, 0, 0, p, o);
+      if (v.rot) { const k = v.pivot ? -9.4 * p : v.ride === 'para' || v.ride === 'umb' ? -30 * p : -7 * p; c.translate(0, k); c.rotate(v.rot); c.translate(0, -k); }
+      if (v.ride) { c.scale(v.face, 1); o.dir = o.dir == null && v.ride !== 'para' && v.ride !== 'umb' ? 1 : o.dir; }
+      const lift = v.ride ? vehicle(c, v.ride, p, t, 0) : 0;
+      if (t % 3.3 < .14) o.blink = 1; if (v.swing != null) o.walk = v.swing * .35; if (v.ride === 'sled') sleigh(c, 0, 0, p, t, false, true, {}); else hero(c, 0, -lift, p, o); if (v.ride) vehicle(c, v.ride, p, t, 1);
       if (v.zzz != null) { c.font = '800 13px sans-serif'; for (let i = 0; i < 3; i++) { const a = (v.zzz * .5 + i / 3) % 1; c.globalAlpha = 1 - a; c.lineWidth = 3; c.strokeStyle = '#fff'; c.fillStyle = '#2a7de1'; c.strokeText('z', 12 + a * 14, -30 - a * 26); c.fillText('z', 12 + a * 14, -30 - a * 26); } }
       c.restore();
     };
     lay.dataset.p = place; queue = [stay(.3, () => ({ dir: -1 }))]; requestAnimationFrame(draw);
-    return { leave() { leaving = true; }, kill, get dead() { return dead; } };
+    return { leave() { if (!leaving) { leaving = true; queue = []; } }, kill, get dead() { return dead; } };
   }
 
   // Bitta joy (ilova tepasi yoki butun sahifa) uchun bezak
@@ -521,8 +558,8 @@
         for (const f of fl) { f.y += f.v * dt; if (f.y > h + 4) { f.y = -4; f.x = Math.random() * w; } x.beginPath(); x.arc(f.x + Math.sin(t / 1400 + f.s) * 7, f.y, f.r, 0, 7); x.fill(); }
         c.was = time; time += dt; c.v = V; c.away = !!rover; c.seed = seed; c.idle = -1; if (c.thr > 0) c.thr -= dt; c.clearRect(0, 0, w, h); x.globalAlpha = 1; if (play(c, x, w, h, time, tx, tw, S)) { time = 0; V = V ? 0 : 1; home(); }
         if (!calm) {
-          if (!rover && c.idle > NEAR && c.idle < IDLE - 25) { const b = host.getBoundingClientRect(); if (b.bottom > 80) { rover = roam(host, kind, b.left + c.pos[0], b.top + c.pos[1], 2 * S); rover.until = time + IDLE - 10 - c.idle; } }
-          else if (rover && !rover.dead && time > rover.until + 9.5) rover.kill();
+          if (!rover && c.idle > NEAR && c.idle < IDLE - 25) { const b = host.getBoundingClientRect(); if (b.bottom > 80) { rover = roam(host, kind, b.left + c.pos[0], b.top + c.pos[1], 2 * S); rover.until = time + IDLE - 16 - c.idle; } }
+          else if (rover && !rover.dead && time > rover.until + 15.5) rover.kill();
           else if (rover && !rover.dead && time > rover.until) rover.leave();
         }
       };
