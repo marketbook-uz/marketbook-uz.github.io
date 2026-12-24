@@ -1,6 +1,6 @@
 /* Yangi yil bezagi: 15-dekabrdan 10-yanvargacha o'zi chiqadi va o'zi yo'qoladi (Toshkent vaqti).
    Qor, girlyanda, archa va sanoq: ilovalar tepasida, kirish va obuna sahifalarida, admin panelda. Qahramon tepadan chang'ida o'tib archa tagiga sovg'a tashlaydi va qorbobo yasaydi va salyut otadi. 5 daqiqa sahifada sayr qilib yuradi, keyin yana boshidan (archadagi tabrik yopilsa ham).
-   Sinash uchun ?nyt=20 — sahnaning 20-soniyasidan boshlaydi, ?nya=hang — sayrda faqat shu harakat.
+   Sinash uchun ?nyt=20 — sahnaning 20-soniyasidan boshlaydi, ?nya=hang — sayrda faqat shu harakat, ?nyx=10 — sayr 10 barobar tez.
    Foydalanuvchi yozuvni bosib o'chirib-yoqa oladi. Sinash: ?ny=2027-01-01 */
 (function () {
   // Sinash uchun: ?ny=2027-01-01 (sana), ?nyh=21 (soat), ?nyc=15 (yangi yilga 15 soniya qolgandek), ?nyt=20 (sahna soniyasi), ?nyv=1 (chana)
@@ -345,26 +345,47 @@
 
   // Sayr: qahramon alohida qatlamda sahifadagi bo'lim va qatorlar ustida yuradi. Hech narsani bosmaydi, tegishni to'smaydi
   const FLOOR = 'floor', SNOW = 'snow';
+  let typed = 0; for (const e of ['input', 'focusin', 'keydown']) document.addEventListener(e, () => { typed = Date.now(); }, true);
   function roam(host, kind, x, y, p) {
     const lay = document.createElement('div'), cv = document.createElement('canvas'); lay.className = 'ny-m'; lay.setAttribute('aria-hidden', 'true'); lay.appendChild(cv); document.body.appendChild(lay);
     const [c] = canvas(cv), OX = 80, OY = 165, rnd = (a, b) => a + Math.random() * (b - a), any = a => a[Math.floor(Math.random() * a.length)];
     const root = kind === 'page' ? host : document, doors = kind === 'page' ? '.abox button' : '#tabs button,#filt button,.dhead button,main .bar button', plats = kind === 'page' ? '.abox,.abox input,.abox button' : '#tabs button,main li,main input,main button,main .note,main .ss>div,main .rem,main .wk,main .it';
+    const ROOMS = kind === 'page' ? '.abox input,.abox button' : 'main li:not(.empty),main .it,main .ss>div,main .wk'; // kirib o'tiradigan joylar: mijoz, mahsulot, zakaz...
+    let seen = [], bag = [], aside = false;
+    // So'nggi borgan 6 joyiga darrov qaytmaydi
+    const fresh = a => { const f = a.filter(e => !seen.includes(e)), e = any(f.length ? f : a); if (e) seen = [e, ...seen].slice(0, 6); return e; };
+    // Odam yozyaptimi: maydon tanlangan va oxirgi 12 soniyada yozilgan
+    const typing = () => { const a = document.activeElement; return !!a && a.matches('input:not([type=checkbox]):not([type=radio]):not([type=button]),textarea') && Date.now() - typed < 12000; };
     let at = SNOW, queue = [], step = null, el = 0, t = 0, last = 0, leaving = false, dead = false, hist = [], view = {};
     const box = e => e.getBoundingClientRect(), H = () => innerHeight, W = () => document.documentElement.clientWidth;
     const top = e => e === FLOOR ? H() - 3 : e === SNOW ? box(host).bottom - 6 : box(e).top + 1;
     const span = e => { if (e === FLOOR || e === SNOW) return [0, W()]; const b = box(e); return [Math.max(0, b.left), Math.min(W(), b.right)]; };
-    const fits = e => { if (e !== FLOOR && e !== SNOW && (!e.isConnected || !e.offsetWidth)) return false; const v = top(e), q = span(e); return v > 46 && v < H() - 1 && q[1] - q[0] > 50; };
+    const fits = e => { if (e !== FLOOR && e !== SNOW && (!e.isConnected || !e.offsetWidth || e === document.activeElement)) return false; const v = top(e), q = span(e); return v > 46 && v < H() - 1 && q[1] - q[0] > 50; };
     const all = sel => [...root.querySelectorAll(sel)].filter(fits), places = () => [...all(plats), FLOOR, SNOW].filter(e => fits(e) && e !== at), wide = e => { const q = span(e); return q[1] - q[0] > W() * .8; };
     const spot = e => { const q = span(e), m = Math.min(16, (q[1] - q[0]) / 3); return rnd(q[0] + m, q[1] - m); };
     // Har qadam: { d: davomiyligi, g: yerda turibdimi, f(u): holat, end() }
-    const walk = (to, run) => () => { const a = x, b = to(), v = run ? 135 : 52; return { d: Math.max(.05, Math.abs(b - a) / v), g: 1, f: u => { x = lerp(a, b, u); return { walk: t * (run ? 1.6 : 1), dir: b < a ? -1 : 1 }; } }; };
+    const walk = (to, run) => () => { const a = x, b = to(), v = (run ? 135 : 52) * rnd(.8, 1.3); return { d: Math.max(.05, Math.abs(b - a) / v), g: 1, f: u => { x = lerp(a, b, u); return { walk: t * (run ? 1.6 : 1), dir: b < a ? -1 : 1 }; } }; };
     const jump = (e, X) => () => { if (!fits(e)) return null; const a = x, b = X == null ? spot(e) : X, y0 = y, hgt = 26 + Math.max(0, y0 - top(e)) * .25 + rnd(0, 16); if (snd.on && snd.a) snd.tone(300, .14, .03, { to: 520, type: 'triangle' }); at = null; return { d: .45 + Math.hypot(b - a, top(e) - y0) / 620, f: u => { x = lerp(a, b, u); y = lerp(y0, top(e), u) - 4 * hgt * u * (1 - u); return { l: 1, r: 1, dir: b < a ? -1 : 1 }; }, end: () => { at = e; } }; };
     const drop = () => { const y0 = y, under = places().filter(e => { const q = span(e); return top(e) > y0 + 4 && x > q[0] && x < q[1]; }).sort((a, b) => top(a) - top(b))[0] || FLOOR; at = null; return { d: .18 + Math.sqrt(Math.max(0, top(under) - y0)) / 24, f: u => { y = lerp(y0, top(under), u * u); return { l: 1, r: 1 }; }, end: () => { at = under; } }; };
     const stay = (d, f) => () => ({ d, g: 1, f: (u, k) => f(k, u) });
+    const gone = e => !e.isConnected || !e.offsetWidth || e === document.activeElement;
+    const room = e => { const q = span(e); return kind === 'page' || e.tagName !== 'LI' ? lerp(q[0], q[1], rnd(.76, .88)) : lerp(q[0], q[1], rnd(.42, .62)); };
+    const rooms = () => { const a = all(ROOMS).filter(e => box(e).bottom < H() - 4), l = a.filter(e => e.tagName === 'LI'); return l.length > 1 || l.length && Math.random() < .7 ? l : a; }; // to'liq ko'rinib turgan qatorlar
+    const hide = () => () => ({ d: rnd(.3, .9), f: () => { view.alpha = 0; return {}; } });
+    const dive = (e, X) => [() => { if (gone(e)) return null; const a = x, b = y; at = null; return { d: .45 + Math.abs(X - a) / 500, f: u => { if (gone(e)) return null; x = lerp(a, X, u); y = lerp(b, box(e).bottom - 3, u) - Math.sin(u * 3.1416) * 28; return { l: 1, r: 1, dir: X < a ? -1 : 1 }; } }; },
+      () => ({ d: .5, f: u => { if (gone(e)) return null; view.clip = box(e).bottom - 2; y = view.clip + u * 17 * p; return { l: 1, r: 1 }; } })];
+    const sitIn = (e, X, d, z) => () => ({ d, f: (u, k) => { if (gone(e)) return null; const up = Math.min(1, k * 3, (d - k) * 3); x = X; view.clip = box(e).bottom - 2; y = view.clip + (17 - up * 14.5) * p + (z ? 0 : Math.sin(k * 3) * 1.2); if (z && k > 1) { view.zzz = k; return { blink: 1 }; } return { dir: [1, 0, -1, 0][Math.floor(k * 1.1) % 4] }; } });
+    const out = (e, X) => () => { if (gone(e)) return null; at = null; return { d: .5, f: u => { if (gone(e)) return null; x = X; y = box(e).bottom - 2 + (17 - 17 * u) * p - Math.sin(u * 3.1416) * 12; if (u < .7) view.clip = box(e).bottom - 2; else y = lerp(y, top(e), (u - .7) / .3); return { l: 1, r: 1 }; }, end: () => { at = e; y = top(e); } }; };
+    // Odam yozayotganda: archa tomondagi chetga o'tib jim o'tiradi, joy bo'lmasa ekrandan chiqib turadi
+    function stepAside() {
+      const a = document.activeElement, b = box(a), e = kind === 'page' ? root.querySelector('.abox') : SNOW, h = 20 * p, ok = e && fits(e) && !document.querySelector('.ov:not([hidden])') && (top(e) <= b.top || top(e) - h > b.bottom);
+      if (ok) return [jump(e, span(e)[0] + 20)];
+      return [() => { const x0 = x; at = null; return { d: .1 + Math.abs(x0 + 60) / 420, f: u => { x = lerp(x0, -60, u); return { walk: t * 1.8, dir: -1 }; } }; }];
+    }
     const DO = {
       wander: () => [walk(() => spot(at)), stay(rnd(.4, 1.4), () => ({}))],
       run: () => [walk(() => spot(at), 1), walk(() => spot(at), 1)],
-      hop: () => [jump(any(places())), stay(rnd(.4, 1.2), k => ({ dir: k < .5 ? 1 : -1 }))],
+      hop: () => [jump(fresh(places())), stay(rnd(.4, 1.2), k => ({ dir: k < .5 ? 1 : -1 }))],
       tour: () => places().sort(() => Math.random() - .5).slice(0, 3).map(e => jump(e)),
       wave: () => [stay(rnd(1.5, 2.5), k => ({ r: k % .5 < .25 }))],
       look: () => [stay(2.4, k => ({ dir: k < .9 ? -1 : k < 1.8 ? 1 : 0 }))],
@@ -375,36 +396,44 @@
       sit: () => [stay(rnd(4, 7), k => { view.dy = 2 * p; view.swing = k; return { dir: k % 4 < 2 ? 1 : -1 }; })],
       sleep: () => [stay(rnd(4, 7), k => { view.dy = 2 * p; view.zzz = k; return { blink: 1 }; }), stay(.7, k => { view.dy = -Math.abs(Math.sin(k * 4.5)) * 12; return { l: 1, r: 1 }; })],
       // bo'lim tugmasiga osilib, pastga tushadi
-      hang: () => { const e = any(all(doors)); if (!e) return []; const X = lerp(span(e)[0] + 14, span(e)[1] - 14, Math.random()), low = () => box(e).bottom + 9.4 * p - 1, y0 = () => y;
+      hang: () => { const e = fresh(all(doors)); if (!e) return []; const X = lerp(span(e)[0] + 14, span(e)[1] - 14, Math.random()), low = () => box(e).bottom + 9.4 * p - 1, y0 = () => y;
         return [walk(() => Math.min(W() - 14, Math.max(14, X + rnd(-50, 50))), 1), () => { const a = x, b = y0(); at = null; return { d: .6, f: u => { x = lerp(a, X, u); y = lerp(b, low(), u) - Math.sin(u * 3.1416) * 16; return { l: 1, r: 1 }; } }; },
           () => ({ d: rnd(2.5, 5), f: (u, k) => { if (!e.isConnected || !e.offsetWidth) return null; y = low(); view.rot = Math.sin(k * 3.4) * .34 * Math.min(1, (1 - u) * 4); view.pivot = 1; return { l: 1, r: 1, dir: k % 2.4 < 1.2 ? 1 : -1 }; } }), drop, stay(.5, () => ({}))]; },
       // bo'lim ichiga kirib ketadi, boshqasidan mo'ralaydi va chiqadi (bo'limning o'zi ochilmaydi)
-      enter: () => { const D = all(doors); if (!D.length) return []; const a = any(D), b = any(D), z = any(D), front = e => box(e).bottom - 4, mid = e => (span(e)[0] + span(e)[1]) / 2;
+      enter: () => { const D = all(doors); if (!D.length) return []; const a = fresh(D), b = fresh(D), z = fresh(D), front = e => box(e).bottom - 4, mid = e => (span(e)[0] + span(e)[1]) / 2;
         return [() => { const x0 = x, y0 = y; at = null; return { d: .7, f: u => { x = lerp(x0, mid(a), u); y = lerp(y0, front(a), u) - Math.sin(u * 3.1416) * 22; return { l: 1, r: 1 }; } }; },
           () => ({ d: .7, f: u => { y = front(a); view.scale = 1 - u * .9; view.alpha = 1 - u * u; return { walk: t }; } }), () => ({ d: rnd(.5, 1.2), f: () => { view.alpha = 0; return {}; } }),
           () => ({ d: 2.6, f: (u, k) => { x = mid(b); const up = Math.min(1, Math.sin(u * 3.1416) * 1.9); y = box(b).top + (17 - up * 11) * p; view.clip = box(b).top; return { dir: k < 1.2 ? -1 : 1, blink: k > 1.2 && k < 1.35 }; } }), () => ({ d: .4, f: () => { view.alpha = 0; return {}; } }),
           () => ({ d: .6, f: u => { x = mid(z); y = front(z); view.scale = .1 + u * .9; view.alpha = u; return { r: 1 }; } }), drop, stay(.8, k => ({ r: k % .4 < .2 }))]; },
+      // mijoz, shapka yoki zakaz qatorining ichiga kirib o'tiradi: faqat boshi ko'rinadi
+      into: () => { const R = rooms(); if (!R.length) return DO.hop(); const e = fresh(R), X = room(e), z = Math.random() < .5; return [...dive(e, X), sitIn(e, X, rnd(4, 8), z), hide(), out(e, X), Math.random() < .5 ? drop : stay(.6, k => ({ r: k % .3 < .15 }))]; },
+      // bir qatordan kirib, boshqa qatorlardan mo'ralaydi
+      mole: () => { const R = rooms(); if (R.length < 2) return DO.hop(); const a = fresh(R), go = dive(a, room(a)); let e = a, X = 0; for (let i = 2 + Math.floor(Math.random() * 3); i--;) { e = fresh(R); X = room(e); go.push(sitIn(e, X, rnd(1.2, 2.4), false), hide()); } return [...go, out(e, X), stay(.5, () => ({ l: 1, r: 1 }))]; },
       // bir chetdan chiqib, boshqa chetdan kiradi
       edge: () => { const right = Math.random() < .5, W0 = W(), go = [walk(() => right ? W0 + 40 : -40, 1), () => { const e = any(places().filter(wide)) || FLOOR; at = e; x = right ? -40 : W0 + 40; return { d: rnd(.3, 1), g: 1, f: () => ({}) }; }, walk(() => rnd(.2, .8) * W0)]; return at && wide(at) ? go : [jump(FLOOR), ...go]; },
       // chetdan chiqib, tepadan parashyutda tushadi
       para: () => { const right = Math.random() < .5, go = [walk(() => right ? W() + 40 : -40, 1), () => { const X = rnd(.15, .85) * W(), e = any(places().filter(q => span(q)[0] < X && span(q)[1] > X)) || FLOOR; at = null; return { d: Math.max(2.5, (top(e) + 60) / 95), f: (u, k) => { if (e !== FLOOR && e !== SNOW && !e.isConnected) return null; x = X + Math.sin(k * 1.6) * 16 * (1 - u); y = lerp(-20, top(e), u); view.para = 1; view.rot = Math.sin(k * 1.6) * .16 * (1 - u); return { l: 1, r: 1 }; }, end: () => { at = e; } }; }, stay(.8, () => ({ r: 1 }))]; return at && wide(at) ? go : [jump(FLOOR), ...go]; }
     };
-    const only = Q.get('nya'), names = Object.keys(DO).concat('hang', 'hang', 'enter', 'enter', 'hop', 'wander', 'para', 'edge');
+    const only = Q.get('nya'), fast = +Q.get('nyx') || 1, names = Object.keys(DO).concat('into', 'into', 'mole', 'hang', 'enter', 'hop', 'para');
     function plan() {
       if (leaving) { const go = [walk(() => x > W() / 2 ? W() + 40 : -40, 1), () => { kill(); return null; }]; return at && wide(at) ? go : [jump(FLOOR), ...go]; }
-      let n = only in DO ? only : any(names); for (let i = 0; i < 20 && !(only in DO) && hist.includes(n); i++) n = any(names); // oxirgi 4 harakat takrorlanmaydi
-      hist = [n, ...hist].slice(0, 4); return DO[n]();
+      // Aralashtirilgan "xalta": hamma harakat navbat bilan chiqadi, oxirgi 4 tasi takrorlanmaydi
+      let n = only; if (!(only in DO)) { if (!bag.length) bag = names.slice().sort(() => Math.random() - .5); let i = bag.findIndex(q => !hist.includes(q)); if (i < 0) { bag = names.slice().sort(() => Math.random() - .5); i = bag.findIndex(q => !hist.includes(q)); } n = bag.splice(i, 1)[0]; }
+      hist = [n, ...hist].slice(0, 4); lay.dataset.m = n; return DO[n]();
     }
     function kill() { dead = true; lay.remove(); }
     // Turgan joyi yo'qolsa (bo'lim almashdi, sahifa surildi) — tushib ketadi yoki tepadan qaytib keladi
-    function lost() { step = null; queue = []; if (at !== FLOOR && at !== SNOW && at && at.isConnected && at.offsetWidth || at === SNOW) { at = FLOOR; x = Math.random() < .5 ? -40 : W() + 40; y = top(FLOOR); queue = [walk(() => rnd(.2, .8) * W())]; } else { if (y < -20 || y > H()) y = 60; at = null; queue = [drop]; } }
+    function lost() { step = null; queue = []; if (aside) { at = null; x = -60; return; } if (at !== FLOOR && at !== SNOW && at && at.isConnected && at.offsetWidth || at === SNOW) { at = FLOOR; x = Math.random() < .5 ? -40 : W() + 40; y = top(FLOOR); queue = [walk(() => rnd(.2, .8) * W())]; } else { if (y < -20 || y > H()) y = 60; at = null; queue = [drop]; } }
     const draw = ts => {
       if (dead) return; requestAnimationFrame(draw); if (last && ts - last < 30) return; const dt = Math.min(.1, (ts - (last || ts)) / 1000); last = ts;
       if (!host.clientWidth || isOff()) return kill();
-      t += dt; el += dt; view = {}; let o = {};
+      t += dt * fast; el += dt * fast; view = {}; let o = {};
+      const busyNow = typing();
+      if (busyNow && !aside && !leaving) { aside = true; step = null; queue = stepAside(); lay.dataset.m = 'aside'; }
+      else if (aside && (!busyNow || leaving)) { aside = false; step = null; queue = []; if (!at) { if (x > -20) queue = [drop]; else { at = FLOOR; x = -40; queue = [walk(() => rnd(.2, .8) * W())]; } } }
       if (step && step.g && at && !fits(at)) lost();
       for (let i = 0; i < 12 && !dead; i++) {
-        if (!step) { if (!queue.length) queue = plan(); const f = queue.shift(); step = f ? f() : null; el = 0; if (!step) continue; }
+        if (!step) { if (!queue.length) queue = aside ? [stay(1, k => { view.dy = 2 * p; view.swing = 0; return { dir: 1 }; })] : plan(); const f = queue.shift(); step = f ? f() : null; el = 0; if (!step) continue; }
         if (el >= step.d) { step.f(1, step.d); view = {}; if (step.end) step.end(); step = null; continue; }
         o = step.f(el / step.d, el); if (!o) { step = null; at = null; queue = [drop]; view = {}; o = {}; continue; } break;
       }
