@@ -108,12 +108,14 @@
     c.fillStyle = '#ffd23f'; c.fillRect(x - 8 * S, y - 6 * S, 16 * S, 2.6 * S); c.fillStyle = '#5a1020'; for (const k of [-5, -1.2, 2.6]) c.fillRect(x + k * S, y - 10.4 * S, 2.6 * S, 2 * S);
     if (lit) for (let i = 0; i < 6; i++) { const a = Math.random() * 6.3, d = Math.random() * 5 * S; c.fillStyle = i % 2 ? '#ffd23f' : '#fff'; c.fillRect(x - 9 * S + Math.cos(a) * d, y - 8 * S + Math.sin(a) * d, 1.6 * S, 1.6 * S); }
   }
-  const FIRE = ['#ffd23f', '#ff5d8f', '#4cc9f0', '#3ddc97', '#ffffff', '#ff8a3d', '#b98cff'], SHOTS = 8, SHOT = .75, IDLE = 60;
+  const FIRE = ['#ffd23f', '#ff5d8f', '#4cc9f0', '#3ddc97', '#ffffff', '#ff8a3d', '#b98cff'], IDLE = 60;
+  // 20 ta ketma-ket, keyin katta final: 10 tasi deyarli birdan
+  const SHOTS = 30, shotAt = i => i < 20 ? i * .5 : 10.6 + (i - 20) * .13;
   // Salyut: b — matn orqasidagi qatlam, shuning uchun yozuvlarni to'smaydi
   function fire(b, c, w, h, f, lx, gy, S, page) {
     for (let i = 0; i < SHOTS; i++) {
-      const t = f - i * SHOT; if (t < 0 || t > 2.7) continue;
-      const X = w * [.3, .72, .5, .15, .86, .4, .62, .24][i], Y = page ? 36 + [30, 10, 48, 20, 42, 6, 34, 24][i] : h * [.3, .22, .42, .5, .36, .2, .46, .28][i], up = .7, col = FIRE[i % FIRE.length], col2 = FIRE[(i + 3) % FIRE.length];
+      const t = f - shotAt(i); if (t < 0 || t > 2.7) continue;
+      const r1 = (i * .618 + .3) % 1, r2 = (i * .377 + .45) % 1, X = w * (.1 + .8 * r1), Y = page ? 34 + 54 * r2 : h * (.17 + .37 * r2), up = .7, col = FIRE[i % FIRE.length], col2 = FIRE[(i + 3) % FIRE.length];
       if (t < up) { for (let k = 0; k < 7; k++) { const u = Math.max(0, t / up - k * .035), e = 1 - (1 - u) * (1 - u); b.globalAlpha = 1 - k / 7; b.fillStyle = k ? '#ffd23f' : '#fff'; b.beginPath(); b.arc(lerp(lx, X, u), lerp(gy - 10 * S, Y, e), (2.4 - k * .25) * S, 0, 7); b.fill(); } b.globalAlpha = 1; continue; }
       const a = (t - up) / 2, R = (w < 600 ? 68 : 100) * (1 - Math.pow(1 - a, 3)); if (a < .1) { b.globalAlpha = .5 * (1 - a * 10); b.fillStyle = '#fff'; b.beginPath(); b.arc(X, Y, 26, 0, 7); b.fill(); }
       for (let n = 0; n < 34; n++) { const g = n * 2.4 + i, m = n % 3 ? 1 : .55, x = X + Math.cos(g) * R * m, y = Y + Math.sin(g) * R * m + a * a * 26; b.globalAlpha = Math.max(0, 1 - a * a * a) * (n % 4 || t * 12 % 2 < 1 ? 1 : .4); b.strokeStyle = b.fillStyle = m < 1 ? col2 : col;
@@ -133,7 +135,7 @@
     const A = [3.2, .9, 1.8, .6, .9, 1.6, .6], at = A.reduce((a, d) => a.concat(a[a.length - 1] + d), [0]);
     const lx = home - 4 * S, wait = lx - 21 * S, out = -24 * S, pace = Math.max(70 * S, w / 7);
     // qorbobo tayyor bo'lgandan keyingi bosqichlar: quvonch, chiqib ketish, salyutni olib kelish, yoqish, otish, 1 daqiqa turish, ketish
-    const G = [3, (home - out) / pace, .8, (wait - out) / (pace * .8), .5, .9, SHOTS * SHOT + 2, IDLE, (wait - out) / pace, 1], gt = G.reduce((a, d) => a.concat(a[a.length - 1] + d), [0]);
+    const G = [3, (home - out) / pace, .8, (wait - out) / (pace * .8), .5, .9, shotAt(SHOTS - 1) + 2.8, IDLE, (wait - out) / pace, 1], gt = G.reduce((a, d) => a.concat(a[a.length - 1] + d), [0]);
     // 1) tepadan o'tib, archa ustida sovg'a tashlaydi
     const t1 = (tx + 30) / v, t2 = t1 + 2, t3 = t2 + (w + 40 - tx) / v, base = t3 + .3 + at[7];
     if (calm) t = base + gt[7] + 1;
