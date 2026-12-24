@@ -1,4 +1,5 @@
-/* Yangi yil bezagi: 15-dekabrdan 10-yanvargacha o'zi chiqadi va o'zi yo'qoladi (Toshkent vaqti).
+/* MarketBook qahramoni: yil bo'yi sahifada yuradi, salomlashadi, savol beradi. Qishki bezak (qalpoq, qor, archa, salyut) faqat bayramda.
+   Yangi yil bezagi: 15-dekabrdan 10-yanvargacha o'zi chiqadi va o'zi yo'qoladi (Toshkent vaqti).
    Qor, girlyanda, archa va sanoq: ilovalar tepasida, kirish va obuna sahifalarida, admin panelda. Qahramon tepadan chang'ida o'tib archa tagiga sovg'a tashlaydi va qorbobo yasaydi va salyut otadi. 5 daqiqa sahifada sayr qilib yuradi, keyin yana boshidan (archadagi tabrik yopilsa ham).
    Sinash uchun ?nyt=20 — sahnaning 20-soniyasidan boshlaydi, ?nya=hang — sayrda faqat shu harakat, ?nyx=10 — sayr 10 barobar tez.
    Foydalanuvchi yozuvni bosib o'chirib-yoqa oladi. Sinash: ?ny=2027-01-01 */
@@ -10,7 +11,7 @@
   if (qc) start = at0(+dayOf(real).slice(0, 4) + 1 + '-01-01', 0) - qc * 1000;
   const now = () => Date.now() - real + start;
   let day = dayOf(start), md = day.slice(5), dec = md >= '12-15'; const jan = md <= '01-10';
-  if (!(dec || jan)) return;
+  const plain = !(dec || jan); // bayramdan tashqari: bezaksiz, faqat qahramonning o'zi
   const year = +day.slice(0, 4) + (dec ? 1 : 0), NEW = at0(year + '-01-01', 0);
   const SEEN = q || qh || qc ? 'ny-wish-sinov2' : 'ny-wish2'; // sinov havolasi haqiqiy tabrikni "ko'rilgan" qilib qo'ymasin
   const night = () => { const h = new Date(now() + 5 * 36e5).getUTCHours(); return h >= 18 || h < 7; };
@@ -213,8 +214,10 @@
     add(-5, -9, 10, 7, body);
     if (o.push) add(d > 0 ? 5 : -7.5, -5.6, 2.5, 1.8, body);
     else { add(-7, o.l ? -9.4 : -6, 2, 2, body); add(5, o.r ? -9.4 : -6, 2, 2, body); }
+    if (!plain) {
     add(-5, -4, 10, 1.4, '#1fa35e'); add(d > 0 ? -4 : 2.4, -3, 1.6, 2, '#178a4e');
     add(-5.4, -10.2, 10.8, 1.6, '#fff'); add(-4.4, -12, 8.8, 1.8, '#e0263c'); add(-3, -13.6, 6.4, 1.6, '#e0263c'); add(d > 0 ? -4.6 : 1, -15, 3.6, 1.6, '#e0263c'); add(d > 0 ? -6 : 4.2, -14.6, 1.8, 1.8, '#fff');
+    }
     c.fillStyle = '#fff'; for (const q of R) c.fillRect(q[0] - 1.2, q[1] - 1.2, q[2] + 2.4, q[3] + 2.4);
     for (const q of R) { c.fillStyle = q[4]; c.fillRect(q[0], q[1], q[2], q[3]); }
     const e = d * 1.1; c.fillStyle = '#17120e';
@@ -359,12 +362,12 @@
   // Keyingi savol: hammasi bir martadan chiqib bo'lmaguncha takrorlanmaydi (joyi telefonda saqlanadi)
   let near = [];
   function question(where) {
-    const D = window.NYQ, n = D.all.length, h = new Date(now() + 5 * 36e5).getUTCHours(), tr = s => cyr ? D.cyr(s) : D.lat(s);
+    const D = window.NYQ, qs = plain ? D.all.filter(s => !/yangi yil|bayram|yil yakun/i.test(s)) : D.all, n = qs.length, h = new Date(now() + 5 * 36e5).getUTCHours(), tr = s => cyr ? D.cyr(s) : D.lat(s);
     const own = [...(D.here[where[0] === 'c' ? 'c' : where] || []), ...(h >= 5 && h < 10 ? D.here.tong : h >= 18 && h < 22 ? D.here.kech : h >= 22 || h < 5 ? D.here.tun : [])].filter(s => !near.includes(s));
     if (own.length && Math.random() < .35) { const s = own[Math.floor(Math.random() * own.length)]; near = [s, ...near].slice(0, 12); return [tr(s)]; }
     const gcd = (a, b) => b ? gcd(b, a % b) : a; let st = Math.floor(n * .382); while (gcd(st, n) > 1) st++;
     let i = parseInt(get('ny-q'), 10); i = i >= 0 ? (i + st) % n : Math.floor(Math.random() * n); set('ny-q', String(i));
-    const s = D.all[i], m = s.match(/^([\d ]+) so'mdan (\d+) ta sotilsa/); return m ? [tr(s), String(m[1].replace(/ /g, '') * m[2]).replace(/\B(?=(\d{3})+$)/g, ' ') + tr(" so'm 👍")] : [tr(s)];
+    const s = qs[i], m = s.match(/^([\d ]+) so'mdan (\d+) ta sotilsa/); return m ? [tr(s), String(m[1].replace(/ /g, '') * m[2]).replace(/\B(?=(\d{3})+$)/g, ' ') + tr(" so'm 👍")] : [tr(s)];
   }
   // Transportlar rasmi. f = 0: qahramon orqasi, f = 1: oldi. Qahramon qancha balandda turishini qaytaradi
   function vehicle(c, n, p, t, f) {
@@ -383,8 +386,8 @@
       R(-13.6, -7.2, 24, 7.6, '#c9d3df'); R(-13, -6.6, 23, 6.4, '#fff'); R(-13, -3.9, 23, 1.2, '#2a7de1'); c.fillStyle = '#e0263c'; c.beginPath(); c.moveTo(10 * p, -6.6 * p); c.lineTo(17.5 * p, -3.4 * p); c.lineTo(10 * p, -.2 * p); c.fill(); R(-13, -9.4, 4, 3, '#e0263c'); R(-13, -.4, 4, 3, '#e0263c'); return 6 * p;
     }
     if (n === 'hot') {
-      if (f) { R(-7.6, -7.6, 15.2, 8.2, '#fff'); R(-7, -7, 14, 7, '#a8622c'); R(-7, -4.8, 14, .8, '#7c431a'); R(-7, -2.4, 14, .8, '#7c431a'); R(-7.6, -7.6, 15.2, 1.5, '#d98a45'); return 2 * p; }
-      L(-6.5, -7, -10, -29, '#6b7280', 1.2); L(6.5, -7, 10, -29, '#6b7280', 1.2); O(0, -36, 15.6, '#fff'); O(0, -36, 15, '#e0263c'); E(0, -36, 10, 15, '#ffd23f'); E(0, -36, 5, 15, '#e0263c'); R(-6, -22.6, 12, 1.8, '#fff'); return 2 * p;
+      if (f) { R(-7.6, -7.6, 15.2, 8.2, '#fff'); R(-7, -7, 14, 7, '#a8622c'); R(-7, -4.8, 14, .8, '#7c431a'); R(-7, -2.4, 14, .8, '#7c431a'); R(-7.6, -7.6, 15.2, 1.5, '#d98a45'); return (plain ? 5 : 2) * p; }
+      L(-6.5, -7, -10, -29, '#6b7280', 1.2); L(6.5, -7, 10, -29, '#6b7280', 1.2); O(0, -36, 15.6, '#fff'); O(0, -36, 15, '#e0263c'); E(0, -36, 10, 15, '#ffd23f'); E(0, -36, 5, 15, '#e0263c'); R(-6, -22.6, 12, 1.8, '#fff'); return (plain ? 5 : 2) * p;
     }
     if (n === 'bunch') { if (!f) [[-8, -27, '#4cc9f0'], [8, -27, '#3ddc97'], [-4, -33, '#ffd23f'], [5, -34, '#b98cff'], [0, -27, '#ff5d8f']].forEach(([a, b, col], i) => { const w = Math.sin(t * 2 + i) * .8; L(a + w, b, 0, -12, '#6b7280'); O(a + w, b, 5.3, '#fff'); O(a + w, b, 4.8, col); O(a + w - 1.6, b - 1.6, 1.1, 'rgba(255,255,255,.7)'); }); return 0; }
     if (n === 'umb') { if (!f) { L(6.5, -8, 6.5, -24, '#5b3a1e', 2); for (let i = 0; i < 6; i++) { c.fillStyle = i % 2 ? '#fff' : '#2a7de1'; c.beginPath(); c.moveTo(6.5 * p, -23 * p); c.arc(6.5 * p, -23 * p, 12 * p, Math.PI + i * Math.PI / 6, Math.PI + (i + 1) * Math.PI / 6); c.fill(); } } return 0; }
@@ -418,7 +421,7 @@
     let asked = Date.now() - 1e4, gap = 0;
     let at = SNOW, queue = [], step = null, el = 0, t = 0, last = 0, leaving = false, dead = false, hist = [], view = {};
     const box = e => e.getBoundingClientRect(), H = () => innerHeight, W = () => document.documentElement.clientWidth;
-    const top = e => e === FLOOR ? H() - 3 : e === SNOW ? box(host).bottom - 6 : box(e).top + 1;
+    const top = e => e === FLOOR ? H() - 3 : e === SNOW ? box(host).bottom - (plain ? 1 : 6) : box(e).top + 1;
     const span = e => { if (e === FLOOR || e === SNOW) return [0, W()]; const b = box(e); return [Math.max(0, b.left), Math.min(W(), b.right)]; };
     const fits = e => { if (e !== FLOOR && e !== SNOW && (!e.isConnected || !e.offsetWidth || e === document.activeElement)) return false; const v = top(e), q = span(e); return v > 46 && v < H() - 1 && q[1] - q[0] > 50; };
     const all = sel => [...root.querySelectorAll(sel)].filter(fits), places = () => [...all(plats), FLOOR, SNOW].filter(e => fits(e) && e !== at), wide = e => { const q = span(e); return q[1] - q[0] > W() * .8; };
@@ -509,7 +512,7 @@
       ski: () => ground('ski'), skate: () => ground('skate'), ball: () => ground('ball'), sled: () => ground('sled'),
       plane: () => air('plane'), rocket: () => air('rocket'), hot: () => air('hot'), para: () => upDown('para'), umb: () => upDown('umb')
     };
-    const only = Q.get('nya'), fast = +Q.get('nyx') || 1, names = Object.keys(DO).concat('wave', 'wave', 'into', 'into', 'mole', 'hang', 'enter', 'hop').filter(n => n !== 'ask' && (!multi || n !== 'enter'));
+    const only = Q.get('nya'), fast = +Q.get('nyx') || 1, names = Object.keys(DO).concat('wave', 'wave', 'into', 'into', 'mole', 'hang', 'enter', 'hop').filter(n => !(plain && ['ski', 'sled', 'ball'].includes(n)) && n !== 'ask' && (!multi || n !== 'enter'));
     function plan() {
       if (leaving) { const go = [walk(() => x > W() / 2 ? W() + 40 : -40, 1), () => { kill(); return null; }]; return at && wide(at) ? go : [jump(FLOOR), ...go]; }
       if (only === 'ask' && !window.NYQ) return [stay(.5, () => ({}))];
@@ -528,7 +531,7 @@
     let said = null, bw = 0, bh = 0;
     const speak = s => {
       if (s !== said) { said = s; bub.style.opacity = s ? 1 : 0; if (s) { bub.textContent = s; bw = bub.offsetWidth; bh = bub.offsetHeight; } }
-      if (!s) return; const X = Math.max(6, Math.min(W() - bw - 6, x - bw / 2)), up = y - 17 * p - bh - 8, dn = up < 6;
+      if (!s) return; const X = Math.max(6, Math.min(W() - bw - 6, x - bw / 2)), up = y - (plain ? 11 : 17) * p - bh - 8, dn = up < 6;
       bub.classList.toggle('dn', dn); bub.style.setProperty('--tx', Math.max(12, Math.min(bw - 12, x - X)) + 'px'); bub.style.transform = `translate(${X}px,${dn ? y + 10 : up}px)`;
     };
     const draw = ts => { frame(ts); if (!dead) speak(shown && view.alpha !== 0 && view.say || null); };
@@ -564,12 +567,12 @@
       if (v.zzz != null) { c.font = '800 13px sans-serif'; for (let i = 0; i < 3; i++) { const a = (v.zzz * .5 + i / 3) % 1; c.globalAlpha = 1 - a; c.lineWidth = 3; c.strokeStyle = '#fff'; c.fillStyle = '#2a7de1'; c.strokeText('z', 12 + a * 14, -30 - a * 26); c.fillText('z', 12 + a * 14, -30 - a * 26); } }
       c.restore();
     };
-    lay.dataset.p = place; queue = [stay(.3, () => ({ dir: -1 }))]; requestAnimationFrame(draw);
+    lay.dataset.p = place; queue = plain ? [walk(() => rnd(.2, .6) * W()), hello()] : [stay(.3, () => ({ dir: -1 }))]; requestAnimationFrame(draw);
     return { leave() { if (!leaving) { leaving = true; queue = []; } }, kill, get dead() { return dead; } };
   }
 
   // Bitta joy (ilova tepasi yoki butun sahifa) uchun bezak
-  const scenes = [], labels = [], isOff = () => get('ny-off') === String(year);
+  const scenes = [], labels = [], isOff = () => plain ? get('bot-off') === '1' : get('ny-off') === String(year);
   const V0 = Q.get('nyv') != null ? +Q.get('nyv') : +(get('ny-v') || 0); set('ny-v', V0 ? '0' : '1'); // har ochilganda almashadi: chang'i yoki chana
   function scene(host, kind) {
     let raf = 0, box, tree, front, size = '', time = +Q.get('nyt') || 0, V = V0, C = null, dark = null, rover = null, seed = Math.random() * 15;
@@ -634,7 +637,18 @@
       if (kind === 'app' && md <= '01-03' && get(SEEN) !== String(year) && !isOff()) { set(SEEN, String(year)); setTimeout(() => wish(), 500); }
     }).observe(host);
   }
-  document.querySelectorAll('#auth,#lock,#blank,#deny').forEach(h => { if (h.querySelector('.abox')) scene(h, 'page'); });
+  // Bayramdan tashqari: faqat qahramon va uni o'chirib-yoqadigan tugma
+  function pal(host, kind) {
+    if (calm) return; let rover = null, wait = 0; const name = cyr ? 'Ёрдамчи' : 'Yordamchi', chip = document.createElement('button'); chip.type = 'button'; chip.className = 'ny-c';
+    if (kind === 'adm') { const row = document.createElement('div'); row.className = 'wrap ny-r'; row.append(chip); host.firstElementChild.after(row); }
+    else host.querySelector(kind === 'page' ? '.abox' : '.hero').prepend(chip);
+    const paint = () => { const on = !isOff(); chip.textContent = on ? '🙂 ' + name : '😴 ' + name; chip.setAttribute('aria-label', name); chip.setAttribute('aria-pressed', on); chip.style.opacity = on ? '' : '.65'; wake(on ? 300 : 0); };
+    const wake = ms => { clearTimeout(wait); if (rover && !rover.dead && isOff()) rover.kill(); if (!ms) return; wait = setTimeout(() => { if (isOff() || !host.clientWidth || rover && !rover.dead) return; rover = roam(host, kind, -30, host.getBoundingClientRect().bottom, 2); }, ms); };
+    scenes.push(paint); paint(); chip.onclick = () => { set('bot-off', isOff() ? '' : '1'); scenes.forEach(f => f()); };
+    new ResizeObserver(() => { if (host.clientWidth) wake(1200); }).observe(host);
+  }
+  const start1 = plain ? pal : scene; if (plain) snd.on = false;
+  document.querySelectorAll('#auth,#lock,#blank,#deny').forEach(h => { if (h.querySelector('.abox')) start1(h, 'page'); });
   // 31-dekabr: oxirgi soatda sanoq, oxirgi 10 soniyada katta raqamlar, 00:00 da katta salyut
   let big = null, shown = null;
   function clock() {
@@ -651,7 +665,7 @@
     }
     labels.forEach(f => f());
   }
-  setInterval(clock, 200);
+  if (!plain) setInterval(clock, 200);
   const head = document.querySelector('header');
-  if (head) { if (head.classList.contains('adm')) scene(head, 'adm'); else if (head.querySelector('.hero')) scene(head, 'app'); }
+  if (head) { if (head.classList.contains('adm')) start1(head, 'adm'); else if (head.querySelector('.hero')) start1(head, 'app'); }
 })();
