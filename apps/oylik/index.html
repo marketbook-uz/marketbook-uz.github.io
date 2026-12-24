@@ -54,6 +54,17 @@
   .en .m{font-weight:600;white-space:nowrap}.en .m.neg{color:var(--acc)}
   .en button{flex:none;width:44px;min-height:44px;padding:0;border:0;background:none;color:var(--mut);font-size:20px}
   .rate{display:grid;grid-template-columns:1fr 130px;align-items:center;gap:8px;margin-bottom:8px}
+  .pick{display:flex;flex-wrap:wrap;gap:8px;margin:0 0 12px;padding:0;border:0}
+  .pick legend{padding:0;margin-bottom:6px;color:var(--mut);font-size:14px}
+  .pick label{position:relative;cursor:pointer;max-width:100%}
+  .pick input{position:absolute;opacity:0;width:100%;height:100%;margin:0}
+  .pick span{display:flex;align-items:center;gap:6px;min-height:46px;padding:4px 14px;border-radius:12px;background:var(--card);border:2px solid var(--line);font-weight:600;overflow-wrap:anywhere}
+  .pick small{font-weight:400;color:var(--mut);white-space:nowrap}
+  .pick input:checked+span{background:var(--acc);border-color:var(--acc);color:#fff}.pick input:checked+span small{color:#fff}
+  .pick input:focus-visible+span{outline:3px solid var(--ink);outline-offset:2px}
+  .pick button{min-height:46px;border-style:dashed}
+  .it{display:block;width:100%;text-align:left;background:var(--card);border:0;border-radius:14px;padding:12px 14px;margin-bottom:8px;color:inherit;font:inherit;min-height:56px}
+  .it b{display:block;font-size:17px;overflow-wrap:anywhere}.it span{font-size:14px;color:var(--mut)}
   .calc{font-size:17px;font-weight:600;margin:0 0 8px}
   #auth{min-height:100vh;display:flex;align-items:center;justify-content:center;padding:24px 16px;background:var(--acc)}
   #auth[hidden],#app[hidden]{display:none}
@@ -99,10 +110,15 @@ const COLORS = [['', 'Apelsin', '#ff4a1c'], ['bordo', 'Bordo', '#8e1b3a'], ['kok
 const PLAN = ['2 oylik', '6 oylik', '1 yillik'];
 const MON = ['yanvar', 'fevral', 'mart', 'aprel', 'may', 'iyun', 'iyul', 'avgust', 'sentabr', 'oktabr', 'noyabr', 'dekabr'];
 
-// workers: { name, job } · works: { wid, name, job, type: 'ish' | 'pul', date, time, qty, price, amount } · oset/rates: { bichuvchi, tikuvchi, dazmolchi }
-let db = { workers: {}, works: {}, oset: {} };
+// workers: { name, job } · works: { wid, name, job, type: 'ish' | 'pul', date, time, qty, price, amount, item }
+// items (ish turlari): { name, prices: { bichuvchi, tikuvchi, dazmolchi } } — 1 dona narxi, soʻm
+let db = { workers: {}, works: {}, items: {} };
 let sb, me, tt, paid = null, prime = null, isPrime = false, view = 'list', cur = null, month = '';
 const list = () => Object.values(db.workers).sort((a, b) => a.name.localeCompare(b.name));
+const items = () => Object.values(db.items).sort((a, b) => a.name.localeCompare(b.name));
+const priceOf = (it, job) => +(it?.prices || {})[job] || 0;
+// Shu bo'lim uchun narxi borlar; hali hech kimga narx yozilmagani ham koʻrinadi
+const itemsFor = job => items().filter(i => priceOf(i, job) || !Object.values(i.prices || {}).some(Boolean));
 const worksOf = id => Object.values(db.works).filter(x => x.wid === id);
 const sum = (a, type) => a.reduce((s, x) => s + (x.type === type ? +x.amount || 0 : 0), 0);
 const due = id => { const a = worksOf(id); return sum(a, 'ish') - sum(a, 'pul'); };
@@ -128,7 +144,7 @@ async function del(kind, id) {
   delete db[kind][id]; if (DEMO) demoStore();
 }
 async function load() {
-  const n = { workers: {}, works: {}, oset: {} };
+  const n = { workers: {}, works: {}, items: {} };
   if (DEMO) {
     try { const o = JSON.parse(localStorage.getItem(DKEY)) || {}; Object.assign(n, o.workers ? o : { workers: o }); } catch (e) {}
     db = n; return;
@@ -174,31 +190,70 @@ function renderW() {
     <div class="g2"><button type="button" class="acc" data-new="ish">+ Ish yozish</button><button type="button" data-new="pul">Pul berildi</button></div>
     <div class="mnav"><button type="button" data-mon="-1" aria-label="Oldingi oy">‹</button><b>${MON[m - 1]} ${y}</b><button type="button" data-mon="1" aria-label="Keyingi oy">›</button></div>
     <div class="kpi"><div><b>${fmt(en.reduce((s, x) => s + (x.type === 'ish' ? +x.qty || 0 : 0), 0))}</b><span>Qildi, dona</span></div><div><b>${fmt(sum(en, 'ish'))}</b><span>Ishladi, soʻm</span></div><div><b>${fmt(sum(en, 'pul'))}</b><span>Berildi, soʻm</span></div></div>
-    ${en.length ? en.map(x => `<div class="en"><div class="t"><b>${x.type === 'ish' ? `${fmt(x.qty)} dona × ${fmt(x.price)}` : 'Pul berildi'}</b><span>${dstr(x.date)}</span></div><span class="m${x.type === 'pul' ? ' neg' : ''}">${x.type === 'pul' ? '−' : '+'}${fmt(x.amount)}</span><button type="button" data-del="${esc(x.id)}" aria-label="Yozuvni oʻchirish">✕</button></div>`).join('') : '<p class="empty">Bu oyda yozuv yoʻq</p>'}
+    ${en.length ? en.map(x => `<div class="en"><div class="t"><b>${x.type === 'ish' ? `${x.item ? esc(x.item) + ' · ' : ''}${fmt(x.qty)} dona × ${fmt(x.price)}` : 'Pul berildi'}</b><span>${dstr(x.date)}</span></div><span class="m${x.type === 'pul' ? ' neg' : ''}">${x.type === 'pul' ? '−' : '+'}${fmt(x.amount)}</span><button type="button" data-del="${esc(x.id)}" aria-label="Yozuvni oʻchirish">✕</button></div>`).join('') : '<p class="empty">Bu oyda yozuv yoʻq</p>'}
     <button type="button" data-edit style="width:100%;margin-top:18px">Ismi yoki ishini oʻzgartirish</button>`;
 }
 const moneyFmt = e => { if (!e.target.matches('[data-n]')) return; const v = e.target.value.replace(/\D/g, '').slice(0, 11); e.target.value = v ? fmt(+v) : ''; };
-function entryForm(type) {
-  const w = db.workers[cur], ish = type === 'ish', rate = +(db.oset.rates || {})[w.job] || 0;
+function entryForm(type, sel) {
+  const w = db.workers[cur], ish = type === 'ish', its = ish ? itemsFor(w.job) : [];
   $('sh').innerHTML = `<h2>${ish ? 'Ish yozish' : 'Pul berildi'}</h2><p style="margin:-4px 0 10px;color:var(--mut)">${esc(w.name)}</p><form id="f" novalidate>
-    ${ish ? `<div class="g2"><label class="f"><span>Nechta qildi</span><input id="eQ" data-n inputmode="numeric" autocomplete="off" placeholder="0"></label><label class="f"><span>Bir donasi, soʻm</span><input id="eP" data-n inputmode="numeric" autocomplete="off" placeholder="0" value="${rate ? fmt(rate) : ''}"></label></div><p class="calc" id="eC">Jami: 0 soʻm</p>`
+    ${ish ? `<fieldset class="pick"><legend>Qaysi ish?</legend>${its.map(i => `<label><input type="radio" name="it" value="${esc(i.id)}"${i.id === sel ? ' checked' : ''}><span>${esc(i.name)}${priceOf(i, w.job) ? ` <small>${fmt(priceOf(i, w.job))}</small>` : ''}</span></label>`).join('')}<button type="button" id="eNew">+ Yangi ish turi</button></fieldset>
+      <div class="g2"><label class="f"><span>Nechta qildi</span><input id="eQ" data-n inputmode="numeric" autocomplete="off" placeholder="0"></label><label class="f"><span>Bir donasi, soʻm</span><input id="eP" data-n inputmode="numeric" autocomplete="off" placeholder="0"></label></div><p class="calc" id="eC">Jami: 0 soʻm</p>`
       : '<label class="f"><span>Qancha berildi, soʻm (avans yoki oylik)</span><input id="eA" data-n inputmode="numeric" autocomplete="off" placeholder="0"></label>'}
     <label class="f"><span>Sana</span><input id="eD" type="date" value="${today()}" max="${today()}"></label>
     <div class="aerr" id="fE" role="alert"></div>
     <div class="g2"><button type="button" id="fC">Bekor</button><button type="submit" class="acc" id="fGo">Saqlash</button></div></form>`;
-  $('ov').hidden = false; $('fC').onclick = close; setTimeout(() => ($('eQ') || $('eA'))?.focus(), 50);
-  $('f').oninput = e => { $('fE').textContent = ''; moneyFmt(e); if (ish) $('eC').textContent = `Jami: ${fmt(num($('eQ').value) * num($('eP').value))} soʻm`; };
+  $('ov').hidden = false; $('fC').onclick = close;
+  const picked = () => db.items[$('f').querySelector('[name=it]:checked')?.value];
+  const setPrice = () => { const p = priceOf(picked(), w.job); $('eP').value = p ? fmt(p) : ''; };
+  if (ish) { $('eNew').onclick = () => itemForm(null, id => entryForm('ish', id)); if (sel) setPrice(); }
+  if (!ish || sel) setTimeout(() => ($('eQ') || $('eA'))?.focus(), 50);
+  $('f').oninput = e => { $('fE').textContent = ''; moneyFmt(e); if (e.target.name === 'it') { setPrice(); $('eQ').focus(); } if (ish) $('eC').textContent = `Jami: ${fmt(num($('eQ').value) * num($('eP').value))} soʻm`; };
   $('f').onsubmit = async e => {
     e.preventDefault();
     const qty = ish ? num($('eQ').value) : 0, price = ish ? num($('eP').value) : 0, amount = ish ? qty * price : num($('eA').value), date = $('eD').value;
+    if (ish && its.length && !picked()) return $('fE').textContent = 'Qaysi ishligini tanlang';
     if (ish && !qty) return $('fE').textContent = 'Nechta qilganini yozing';
     if (ish && !price) return $('fE').textContent = 'Bir donasi necha soʻmligini yozing';
     if (!amount) return $('fE').textContent = 'Qancha berilganini yozing';
     if (!date || date > today()) return $('fE').textContent = 'Sanani toʻgʻri tanlang';
     $('fGo').disabled = true;
-    const err = await save('works', newId('e'), { wid: w.id, name: w.name, job: w.job, type, date, time: nowTime(), qty, price, amount });
+    const err = await save('works', newId('e'), { wid: w.id, name: w.name, job: w.job, type, date, time: nowTime(), qty, price, amount, ...(ish ? { item: picked()?.name || '' } : {}) });
     if (err) { if ($('fGo')) { $('fGo').disabled = false; $('fE').textContent = 'Saqlanmadi: ' + err + '. Internetni tekshiring.'; } else warn('Saqlanmadi: ' + err); return; }
     month = date.slice(0, 7); close(); render(); toast('Saqlandi');
+  };
+}
+
+/* ---------- ish turlari va 1 dona narxi ---------- */
+function itemForm(it, done) {
+  const isNew = !it; it = it || { id: newId('i'), name: '', prices: {} };
+  $('sh').innerHTML = `<h2>${isNew ? 'Yangi ish turi' : 'Ish turi'}</h2><form id="f" novalidate>
+    <label class="f"><span>Nomi</span><input id="iN" value="${esc(it.name)}" placeholder="Masalan: Gul" autocomplete="off" maxlength="40"></label>
+    <p style="margin:0 0 8px;color:var(--mut);font-size:14px">1 dona narxi, soʻm. Bu ishni qilmaydigan boʻlimni boʻsh qoldiring.</p>
+    ${Object.entries(JOBS).map(([k, [i, n]]) => `<label class="rate"><span>${i} ${n}</span><input data-n data-rate="${k}" inputmode="numeric" autocomplete="off" placeholder="0" value="${priceOf(it, k) ? fmt(priceOf(it, k)) : ''}"></label>`).join('')}
+    <div class="aerr" id="fE" role="alert"></div>
+    <div class="g2"><button type="button" id="fC">Bekor</button><button type="submit" class="acc" id="fGo">Saqlash</button></div>
+    ${isNew ? '' : '<button type="button" id="fDel" style="width:100%;margin-top:10px;color:var(--acc)">Oʻchirish</button>'}</form>`;
+  $('ov').hidden = false; if (isNew) setTimeout(() => $('iN')?.focus(), 50);
+  $('fC').onclick = () => done ? done() : close();
+  $('f').oninput = e => { $('fE').textContent = ''; moneyFmt(e); };
+  $('f').onsubmit = async e => {
+    e.preventDefault();
+    const name = $('iN').value.trim().replace(/\s+/g, ' '), prices = {};
+    if (!name) { $('fE').textContent = 'Nomini yozing'; return $('iN').focus(); }
+    if (items().some(x => x.id !== it.id && x.name.toLowerCase() === name.toLowerCase())) return $('fE').textContent = 'Bu nom allaqachon bor';
+    $('f').querySelectorAll('[data-rate]').forEach(i => { if (num(i.value)) prices[i.dataset.rate] = num(i.value); });
+    $('fGo').disabled = true;
+    const err = await save('items', it.id, { name, prices });
+    if (err) { if ($('fGo')) { $('fGo').disabled = false; $('fE').textContent = 'Saqlanmadi: ' + err + '. Internetni tekshiring.'; } else warn('Saqlanmadi: ' + err); return; }
+    if (done) return done(it.id);
+    close(); render(); toast('Saqlandi');
+  };
+  if ($('fDel')) $('fDel').onclick = async () => {
+    if (!confirm(`«${it.name}» oʻchirilsinmi? Oldin yozilgan ishlar oʻzgarmaydi.`)) return;
+    const err = await del('items', it.id);
+    if (err) { if ($('fE')) $('fE').textContent = 'Oʻchirilmadi: ' + err; return; }
+    close(); render(); toast('Oʻchirildi');
   };
 }
 
@@ -208,12 +263,12 @@ const callBtn = t => CFG.phone ? `<a class="paycall" href="tel:${esc(CFG.phone)}
 function sheet(html, closeText) { $('sh').innerHTML = html + `<button type="button" id="fC" style="width:100%;margin-top:12px">${closeText || 'Yopish'}</button>`; $('ov').hidden = false; $('sh').scrollTop = 0; $('fC').onclick = close; }
 function report() {
   if (!isPrime) return sheet(`<h2>⭐ Prime</h2>${prime ? `<div class="note">Prime muddati ${dstr(prime)} kuni tugagan.</div>` : ''}
-    <p>Kunlik, haftalik va oylik hisobot: kim koʻp, kim kam ishlagani, qaysi boʻlim qancha qilgani va grafiklar. Ilovaga oʻzingiz yoqtirgan rangni tanlash.</p>${plans(CFG.primePlans, 'Prime ')}${callBtn('Prime ulash uchun qoʻngʻiroq')}`);
-  const ev = Object.values(db.works).filter(x => x.type === 'ish').map(x => ({ date: x.date, time: x.time, item: (JOBS[x.job] || [])[1] || '—', qty: x.qty, amount: x.amount, who: db.workers[x.wid]?.name || x.name, deal: x.id }));
+    <p>Kunlik, haftalik va oylik hisobot: kim koʻp, kim kam ishlagani, qaysi ish koʻp qilingani va grafiklar. Ilovaga oʻzingiz yoqtirgan rangni tanlash.</p>${plans(CFG.primePlans, 'Prime ')}${callBtn('Prime ulash uchun qoʻngʻiroq')}`);
+  const ev = Object.values(db.works).filter(x => x.type === 'ish').map(x => ({ date: x.date, time: x.time, item: x.item || 'Boshqa ish', qty: x.qty, amount: x.amount, who: db.workers[x.wid]?.name || x.name, deal: x.id }));
   sheet(`<h2>📊 Hisobot</h2>${prime ? `<p style="color:var(--mut);font-size:13px;margin:-6px 0 10px">⭐ Prime: ${dstr(prime)} gacha</p>` : ''}<div id="prRep"></div>`);
-  window.PrimeReports.render($('prRep'), { events: ev, catalog: Object.values(JOBS).map(j => j[1]), today: today(), lang: 'lat', labels: {
+  window.PrimeReports.render($('prRep'), { events: ev, catalog: items().map(i => i.name), today: today(), lang: 'lat', labels: {
     total: 'Ishlangan pul', qty: 'Qilingan ish', deals: 'Yozuvlar soni', avg: 'Oʻrtacha yozuv', chartDay: 'Soatlar boʻyicha', chartPer: 'Kunlar boʻyicha ishlangan pul',
-    topItems: 'Eng koʻp ish qilgan boʻlim', lowItems: 'Eng kam ish qilgan boʻlim', notSold: 'Ish yozilmagan', topWho: 'Eng koʻp ishlagan', lowWho: 'Eng kam ishlagan', empty: 'Bu davrda ish yozilmagan' } });
+    topItems: 'Eng koʻp qilingan ish', lowItems: 'Eng kam qilingan ish', notSold: 'Umuman qilinmagan', topWho: 'Eng koʻp ishlagan', lowWho: 'Eng kam ishlagan', empty: 'Bu davrda ish yozilmagan' } });
 }
 // Muddat tugashiga 7 kun yoki kam qolganda har kirishda eslatadi (Qarz daftaridagi kabi)
 function remind() {
@@ -231,20 +286,15 @@ function renderSet() {
   $('vSet').innerHTML = `<button class="back" type="button" data-back>‹ Orqaga</button><h2>Sozlamalar</h2>
     <h3>Sex nomi</h3>
     <form class="row2" id="fShop"><input id="sShop" aria-label="Sex nomi" maxlength="60" value="${esc($('shopTitle').textContent)}"><button type="submit" class="acc">Saqlash</button></form>
-    <h3>Bir dona narxi, soʻm</h3><p class="s">Ish yozganda shu narx oʻzi chiqadi. Eski yozuvlar oʻzgarmaydi.</p>
-    <form id="fRate">${Object.entries(JOBS).map(([k, [i, n]]) => `<label class="rate"><span>${i} ${n}</span><input data-n data-rate="${k}" inputmode="numeric" autocomplete="off" placeholder="0" value="${(db.oset.rates || {})[k] ? fmt(db.oset.rates[k]) : ''}"></label>`).join('')}<button type="submit" class="acc" style="width:100%">Narxlarni saqlash</button></form>
+    <h3>Ish turlari va 1 dona narxi</h3><p class="s">Ish yozganda shular tugma boʻlib chiqadi. Narx oʻzgarsa, eski yozuvlar oʻzgarmaydi.</p>
+    ${items().map(i => `<button type="button" class="it" data-item="${esc(i.id)}"><b>${esc(i.name)}</b><span>${Object.entries(JOBS).filter(([k]) => priceOf(i, k)).map(([k, j]) => `${j[1]}: ${fmt(priceOf(i, k))}`).join(' · ') || 'Narxi yozilmagan'}</span></button>`).join('')}
+    <button type="button" class="acc" data-item="" style="width:100%">+ Ish turi qoʻshish</button>
     <h3>⭐ Rang${isPrime ? '' : ' · Prime’da'}</h3>
     <div class="cols${isPrime ? '' : ' lock'}">${COLORS.map(([id, n, hex]) => `<button type="button" data-col="${id}" class="${isPrime && (document.documentElement.dataset.col || '') === id ? 'on' : ''}"><i style="background:${hex}"></i>${n}</button>`).join('')}</div>
     ${DEMO ? '' : `<h3>Hisob</h3><p class="s">Login: <b>${esc(login)}</b></p>${paid ? `<p class="s">Muddat: <b>${dstr(paid)}</b> gacha (${left} kun qoldi)</p>` : ''}<p class="s">⭐ Prime: <b>${isPrime ? dstr(prime) + '</b> gacha' : 'yoʻq</b>'}</p>
     ${CFG.phone ? `<a class="paycall" href="tel:${esc(CFG.phone)}">📞 Toʻlov va yordam uchun qoʻngʻiroq</a>` : ''}
     <h3>Xavfsizlik</h3><button type="button" id="pw" style="width:100%">Parolni oʻzgartirish</button>`}
     <button type="button" id="out" style="width:100%;margin-top:10px;color:var(--acc)">Chiqish</button>`;
-}
-async function saveRates(e) {
-  e.preventDefault(); const b = e.target.querySelector('button'), d = {};
-  e.target.querySelectorAll('[data-rate]').forEach(i => { d[i.dataset.rate] = num(i.value); });
-  b.disabled = true; const err = await save('oset', 'rates', d); b.disabled = false;
-  toast(err ? 'Saqlanmadi: ' + err : 'Narxlar saqlandi');
 }
 async function setColor(color) {
   if (!isPrime) return report();
@@ -340,10 +390,10 @@ $('rep').onclick = report;
 $('ov').addEventListener('click', e => { if (e.target.id === 'ov') close(); });
 document.addEventListener('keydown', e => { if (e.key === 'Escape') close(); });
 $('gear').onclick = () => go('set');
-$('vSet').addEventListener('submit', e => { if (e.target.id === 'fShop') saveShop(e); if (e.target.id === 'fRate') saveRates(e); });
-$('vSet').addEventListener('input', moneyFmt);
+$('vSet').addEventListener('submit', e => { if (e.target.id === 'fShop') saveShop(e); });
 $('vSet').addEventListener('click', e => {
   if (e.target.closest('[data-back]')) return go('list');
+  const i = e.target.closest('[data-item]'); if (i) return itemForm(db.items[i.dataset.item]);
   const c = e.target.closest('[data-col]'); if (c) return setColor(c.dataset.col);
   if (e.target.closest('#pw')) return pwForm();
   if (e.target.closest('#out')) logout();
