@@ -205,7 +205,7 @@ document.addEventListener('click', e => {
 });
 document.addEventListener('input', e => { const row = e.target.closest('.sz'); if (row && e.target.matches('input')) setQty(row.dataset.s, e.target.value); });
 $('ov').addEventListener('click', e => { if (e.target.id === 'ov') $('ov').hidden = true; });
-$('out').onclick = async () => { await sb.auth.signOut(); location.replace('../../'); };
+$('out').onclick = async () => { await sb.auth.signOut({ scope: 'local' }); location.replace('../../'); };
 
 /* ---------- kirish ---------- */
 async function start(user) {

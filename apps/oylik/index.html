@@ -1,0 +1,176 @@
+<!DOCTYPE html>
+<html lang="uz-Latn">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Oylik daftari</title>
+<meta name="theme-color" content="#ff4a1c">
+<link rel="icon" href="../../icons/icon-192.png">
+<link rel="apple-touch-icon" href="../../icons/apple-touch-icon.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Oylik daftari">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Roboto:wght@400;500;600&family=Roboto+Condensed:wght@700;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../../style.css?v=8">
+<style>
+  .top{justify-content:space-between;align-items:center}
+  .out{background:rgba(255,255,255,.18);border:0;color:#fff;min-height:44px;padding:0 14px;border-radius:10px;font-size:14px}
+  .hero h2{font-size:34px;margin:0 0 10px}
+  .tot{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+  .tot div{background:rgba(255,255,255,.16);border-radius:12px;padding:10px 12px;min-width:0}
+  .tot b{display:block;font:800 30px/1.05 "Roboto Condensed",sans-serif}
+  .tot span{font-size:13px}
+  .dhead{display:flex;justify-content:space-between;align-items:center;gap:10px;margin:14px 0 12px}
+  .dhead b{font-size:17px}
+  .wk{display:flex;align-items:center;gap:12px;background:var(--card);border-radius:14px;padding:14px;margin-bottom:10px;cursor:pointer;border:0;width:100%;text-align:left;font:inherit;color:inherit;min-height:60px}
+  .wk b{flex:1;min-width:0;font-size:18px;overflow-wrap:anywhere}
+  .job{flex:none;border-radius:99px;padding:6px 12px;font-size:14px;font-weight:600;white-space:nowrap;background:var(--bg);color:var(--ink)}
+  .jobs{display:grid;gap:8px;margin:0 0 6px;padding:0;border:0}
+  .jobs legend{padding:0;margin-bottom:6px;color:var(--mut);font-size:14px}
+  .jobs label{position:relative;display:block;cursor:pointer}
+  .jobs input{position:absolute;opacity:0;width:100%;height:100%;margin:0}
+  .jobs span{display:flex;align-items:center;gap:10px;min-height:54px;padding:0 16px;border-radius:12px;background:var(--card);border:2px solid var(--line);font-size:17px;font-weight:600}
+  .jobs input:checked+span{background:var(--acc);border-color:var(--acc);color:#fff}
+  .jobs input:focus-visible+span{outline:3px solid var(--ink);outline-offset:2px}
+  #auth{min-height:100vh;display:flex;align-items:center;justify-content:center;padding:24px 16px;background:var(--acc)}
+  #auth[hidden],#app[hidden]{display:none}
+</style>
+</head>
+<body>
+<section id="auth"><div class="abox"><h1>Yuklanmoqda…</h1><p class="lead" id="authMsg"></p></div></section>
+
+<div id="app" hidden>
+<header>
+  <div class="wrap top"><h1 id="shopTitle">Sex</h1><button class="out" id="out" type="button">Chiqish</button></div>
+  <div class="wrap hero"><h2>Oylik daftari</h2><div class="tot" id="tot"></div></div>
+</header>
+<main class="wrap">
+  <div id="warn" class="note" role="alert" hidden></div>
+  <section id="vList"></section>
+</main>
+</div>
+
+<div id="ov" class="ov" hidden><div class="sheet" id="sh" role="dialog" aria-modal="true"></div></div>
+<div id="toast" class="toast" role="status" hidden></div>
+
+<script src="../../config.js"></script>
+<script src="../../vendor/supabase-2.120.0.js"></script>
+<script>
+{
+// Tikuv sexi: ishchilar va ularning oyligi. 1-qadam: ishchilar roʻyxati.
+const APP = 'oylik', KIND = 'workers';
+const CFG = window.DAFTAR_CONFIG || {};
+// ?demo=1 : hisobsiz koʻrib chiqish. Yozuvlar bazaga emas, faqat shu telefonga saqlanadi.
+const DEMO = new URLSearchParams(location.search).get('demo') === '1', DKEY = 'oylik-demo';
+const JOBS = { bichuvchi: ['✂️', 'Bichuvchi'], tikuvchi: ['🧵', 'Tikuvchi'], dazmolchi: ['♨️', 'Dazmolchi'] };
+const $ = i => document.getElementById(i);
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+
+let sb, me, workers = {}, tt;
+const list = () => Object.values(workers).sort((a, b) => a.name.localeCompare(b.name));
+function toast(m) { $('toast').textContent = m; $('toast').hidden = false; clearTimeout(tt); tt = setTimeout(() => $('toast').hidden = true, 2500); }
+function warn(m) { $('warn').hidden = !m; $('warn').textContent = m || ''; }
+
+/* ---------- saqlash: xato boʻlsa xato matnini qaytaradi ---------- */
+const demoStore = () => localStorage.setItem(DKEY, JSON.stringify(workers));
+async function save(w) {
+  if (!DEMO) {
+    const data = { ...w }; delete data.id;
+    try {
+      const { error } = await sb.from('records').upsert({ merchant_id: me.id, kind: KIND, id: w.id, data, updated_at: new Date().toISOString() }, { onConflict: 'merchant_id,kind,id' });
+      if (error) return error.message;
+    } catch (e) { return e.message; }
+  }
+  workers[w.id] = w; if (DEMO) demoStore();
+}
+async function del(id) {
+  if (!DEMO) {
+    try { const { error } = await sb.from('records').delete().eq('kind', KIND).eq('id', id); if (error) return error.message; }
+    catch (e) { return e.message; }
+  }
+  delete workers[id]; if (DEMO) demoStore();
+}
+async function load() {
+  if (DEMO) { try { workers = JSON.parse(localStorage.getItem(DKEY)) || {}; } catch (e) { workers = {}; } return; }
+  const { data, error } = await sb.from('records').select('id,data').eq('kind', KIND);
+  if (error) throw error;
+  workers = Object.fromEntries(data.map(r => [r.id, { ...r.data, id: r.id }]));
+}
+
+/* ---------- koʻrinish ---------- */
+function render() {
+  const all = list();
+  $('tot').innerHTML = Object.entries(JOBS).map(([k, [, n]]) => `<div><b>${all.filter(w => w.job === k).length}</b><span>${n}</span></div>`).join('');
+  $('vList').innerHTML = `<div class="dhead"><b>Ishchilar: ${all.length} ta</b><button type="button" class="acc" id="add">+ Odam qoʻshish</button></div>`
+    + (all.length ? all.map(w => { const j = JOBS[w.job] || ['', '—']; return `<button class="wk" type="button" data-w="${esc(w.id)}"><b>${esc(w.name)}</b><span class="job">${j[0]} ${j[1]}</span></button>`; }).join('')
+      : '<p class="empty">Hali hech kim yoʻq. «+ Odam qoʻshish» tugmasini bosing.</p>');
+}
+
+/* ---------- odam qoʻshish / oʻzgartirish ---------- */
+const close = () => { $('ov').hidden = true; $('sh').innerHTML = ''; };
+function form(w) {
+  const isNew = !w; w = w || { id: 'w' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6), name: '', job: '' };
+  $('sh').innerHTML = `<h2>${isNew ? 'Odam qoʻshish' : 'Oʻzgartirish'}</h2><form id="f" novalidate>
+    <label class="f"><span>Ismi</span><input id="fN" value="${esc(w.name)}" placeholder="Masalan: Dilnoza" autocomplete="off" maxlength="60"></label>
+    <fieldset class="jobs"><legend>Nima ish qiladi?</legend>${Object.entries(JOBS).map(([k, [i, n]]) => `<label><input type="radio" name="job" value="${k}"${w.job === k ? ' checked' : ''}><span>${i} ${n}</span></label>`).join('')}</fieldset>
+    <div class="aerr" id="fE" role="alert"></div>
+    <div class="g2"><button type="button" id="fC">Bekor</button><button type="submit" class="acc" id="fGo">${isNew ? 'Qoʻshish' : 'Saqlash'}</button></div>
+    ${isNew ? '' : '<button type="button" id="fDel" style="width:100%;margin-top:10px;color:var(--acc)">Roʻyxatdan oʻchirish</button>'}</form>`;
+  $('ov').hidden = false; if (isNew) setTimeout(() => $('fN')?.focus(), 50);
+  $('fC').onclick = close;
+  $('f').oninput = () => { $('fE').textContent = ''; };
+  $('f').onsubmit = async e => {
+    e.preventDefault();
+    const name = $('fN').value.trim().replace(/\s+/g, ' '), job = $('f').querySelector('[name=job]:checked')?.value;
+    if (!name) { $('fE').textContent = 'Ismini yozing'; return $('fN').focus(); }
+    if (!job) return $('fE').textContent = 'Nima ish qilishini tanlang';
+    $('fE').textContent = ''; $('fGo').disabled = true;
+    const err = await save({ ...w, name, job });
+    if (err) { if ($('fGo')) { $('fGo').disabled = false; $('fE').textContent = 'Saqlanmadi: ' + err + '. Internetni tekshiring.'; } else warn('Saqlanmadi: ' + err); return; }
+    close(); render(); toast(isNew ? name + ' qoʻshildi' : 'Saqlandi');
+  };
+  if ($('fDel')) $('fDel').onclick = async () => {
+    if (!confirm(`${w.name} roʻyxatdan oʻchirilsinmi?`)) return;
+    const err = await del(w.id);
+    if (err) { if ($('fE')) $('fE').textContent = 'Oʻchirilmadi: ' + err; return; }
+    close(); render(); toast('Oʻchirildi');
+  };
+}
+
+/* ---------- hodisalar ---------- */
+$('vList').addEventListener('click', e => {
+  if (e.target.closest('#add')) return form();
+  const b = e.target.closest('[data-w]'); if (b && workers[b.dataset.w]) form(workers[b.dataset.w]);
+});
+$('ov').addEventListener('click', e => { if (e.target.id === 'ov') close(); });
+document.addEventListener('keydown', e => { if (e.key === 'Escape') close(); });
+$('out').onclick = async () => { if (!DEMO) await sb.auth.signOut({ scope: 'local' }); location.replace('../../'); };
+
+/* ---------- kirish ---------- */
+async function start(user) {
+  if (!user) return location.replace('../../');
+  if (me && me.id === user.id) return;
+  me = user;
+  const { data: sub, error } = await sb.from('subscriptions').select('*').eq('merchant_id', me.id).maybeSingle();
+  if (error) { me = null; $('authMsg').textContent = 'Ulanib boʻlmadi: ' + error.message; return; }
+  const today = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Tashkent' }).format(new Date());
+  if (!sub || !sub.paid_until || sub.paid_until < today || sub.app !== APP) return location.replace('../../');
+  $('shopTitle').textContent = sub.shop || me.user_metadata?.shop || 'Tikuv sexi';
+  try { await load(); } catch (e) { me = null; $('authMsg').textContent = 'Maʼlumot yuklanmadi: ' + e.message; return; }
+  $('auth').hidden = true; $('app').hidden = false; render();
+}
+if (DEMO) {
+  $('shopTitle').textContent = 'Sinov'; load(); $('auth').hidden = true; $('app').hidden = false; render();
+  warn('Sinov rejimi: yozganlaringiz faqat shu telefonda saqlanadi.');
+} else if (!window.supabase || !CFG.url) { $('authMsg').textContent = 'Sozlamalar topilmadi'; }
+else {
+  sb = window.supabase.createClient(CFG.url, CFG.anonKey, { auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: false } });
+  sb.auth.onAuthStateChange((ev, s) => setTimeout(() => start(s?.user || null), 0));
+  // Boshqa telefonda qoʻshilganlar ham koʻrinsin
+  document.addEventListener('visibilitychange', async () => { if (!document.hidden && me && !$('app').hidden) { try { await load(); render(); } catch (e) {} } });
+}
+}
+</script>
+</body>
+</html>
