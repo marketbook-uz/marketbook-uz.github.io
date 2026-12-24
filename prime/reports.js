@@ -77,7 +77,7 @@
   }
 
   function render(el, opts) {
-    const t = L[opts.lang === 'cyr' ? 'cyr' : 'lat'];
+    const t = { ...L[opts.lang === 'cyr' ? 'cyr' : 'lat'], ...(opts.labels || {}) };
     const st = el._prState || (el._prState = { period: 'day', anchor: opts.today || ymd(new Date()) });
     const evs = (opts.events || []).filter(e => e && e.date);
     const r = range(st.period, st.anchor), prevR = range(st.period, shift(st.period, st.anchor, -1));
