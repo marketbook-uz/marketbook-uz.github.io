@@ -1,5 +1,6 @@
 /* Yangi yil bezagi: 15-dekabrdan 10-yanvargacha o'zi chiqadi va o'zi yo'qoladi (Toshkent vaqti).
-   Qor, girlyanda, archa va sanoq: ilovalar tepasida, kirish va obuna sahifalarida, admin panelda. Foydalanuvchi yozuvni bosib o'chirib-yoqa oladi. Sinash: ?ny=2027-01-01 */
+   Qor, girlyanda, archa va sanoq: ilovalar tepasida, kirish va obuna sahifalarida, admin panelda. Qahramon tepadan o'tib archa tagiga sovg'a tashlaydi va qorbobo yasaydi (bir marta; archadagi tabrik yopilsa, qaytadan).
+   Foydalanuvchi yozuvni bosib o'chirib-yoqa oladi. Sinash: ?ny=2027-01-01 */
 (function () {
   const q = new URLSearchParams(location.search).get('ny');
   const day = /^\d{4}-\d\d-\d\d$/.test(q || '') ? q : new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Tashkent' }).format(new Date());
@@ -22,12 +23,12 @@
   const css = document.createElement('style');
   css.textContent = `.ny-h{position:relative}.ny-h>.wrap,.ny-h>.abox{position:relative;z-index:1}
 .ny-in{position:absolute;inset:0;overflow:hidden;pointer-events:none}.ny-in canvas{position:absolute;inset:0;width:100%;height:100%}
-.ny-g{position:absolute;top:0;left:0;width:100%;height:30px}header.ny-h.ny{padding-top:14px}
+.ny-g{position:absolute;top:0;left:0;width:100%;height:30px}header.ny-h.ny{padding-top:14px;padding-bottom:56px}section.ny-h.ny{padding-bottom:124px!important}
+.ny-f{position:absolute;inset:0;width:100%;height:100%;z-index:2;pointer-events:none}
 .ny-g circle{animation:nyb 1.6s ease-in-out infinite}.ny-g circle:nth-of-type(3n+1){animation-delay:.5s}.ny-g circle:nth-of-type(3n+2){animation-delay:1s}
 @keyframes nyb{50%{opacity:.35}}
-.ny-t{position:absolute;z-index:1;right:max(10px,calc((100% - 760px)/2 + 10px));bottom:0;width:78px;height:96px;padding:0;border:0;background:none;min-height:0}
-.ny-t.sm{width:58px;height:71px}.ny-t.up{bottom:auto;top:78px;width:50px;height:62px}
-.ny-t.big{right:14px;width:112px;height:138px;z-index:0}.ny-t.adm{bottom:auto;top:76px;width:42px;height:52px}
+.ny-t{position:absolute;z-index:1;right:max(10px,calc((100% - 760px)/2 + 10px));bottom:5px;width:78px;height:96px;padding:0;border:0;background:none;min-height:0}
+.ny-t.sm{width:62px;height:76px}.ny-t.big{right:14px;width:112px;height:138px;z-index:0}
 .ny-t svg{width:100%;height:100%;display:block}
 .ny-c{display:inline-flex;align-items:center;min-height:36px;margin:0 0 12px;padding:4px 12px;border:0;border-radius:18px;font-size:14px;font-weight:600;background:color-mix(in srgb,currentColor 18%,transparent);color:inherit}
 .abox .ny-c{width:auto;min-height:36px;background:var(--card);color:var(--ink)}.adm .ny-r{padding-top:12px}.adm .ny-c{margin:0}
@@ -54,12 +55,12 @@
 <circle cx="33" cy="47" r="3.4" fill="#ff3d57"/><circle cx="46" cy="50" r="3.4" fill="#ffd23f"/><circle cx="26" cy="69" r="3.8" fill="#4cc9f0"/><circle cx="40" cy="67" r="3.8" fill="#ff3d57"/><circle cx="53" cy="70" r="3.8" fill="#ffd23f"/><circle cx="39" cy="30" r="3" fill="#4cc9f0"/>
 <path d="M39 1l3.2 7 7.6.8-5.700 5 1.700 7.500L39 17.400l-6.800 3.900 1.700-7.500-5.700-5 7.600-.8z" fill="#ffd23f" stroke="#c98a00" stroke-width=".7"/></svg>`;
 
-  function wish() {
+  function wish(after) {
     if (document.querySelector('.ny-w')) return;
     const o = document.createElement('div'); o.className = 'ny-w'; o.setAttribute('role', 'dialog'); o.setAttribute('aria-modal', 'true');
     o.innerHTML = `<canvas></canvas><div><span style="font-size:52px;line-height:1">🎅🎁</span><b>${T.wish}</b><p>${T.wish2}</p><button type="button" class="acc">${cyr ? 'Раҳмат!' : 'Rahmat!'}</button></div>`;
     document.body.appendChild(o);
-    const btn = o.querySelector('button'), close = () => { o.remove(); removeEventListener('keydown', esc); }, esc = e => { if (e.key === 'Escape') close(); };
+    const btn = o.querySelector('button'), close = () => { o.remove(); removeEventListener('keydown', esc); if (after) after(); }, esc = e => { if (e.key === 'Escape') close(); };
     btn.onclick = close; o.onclick = e => { if (e.target === o) close(); }; addEventListener('keydown', esc); btn.focus({ preventScroll: true });
     if (calm) return;
     const [x, w, h] = canvas(o.querySelector('canvas')), col = ['#ffd23f', '#3ddc97', '#ff5d8f', '#4cc9f0', '#fff'];
@@ -73,10 +74,93 @@
     requestAnimationFrame(step);
   }
 
+  /* ---------- qahramon: sovg'a tashlaydi, keyin qorbobo yasaydi ---------- */
+  const lerp = (a, b, u) => a + (b - a) * Math.min(1, Math.max(0, u));
+  // x — o'rtasi, y — oyog'i, p — bitta kub o'lchami
+  function hero(c, x, y, p, o) {
+    const R = [], add = (X, Y, W, H, col) => R.push([x + X * p, y + Y * p, W * p, H * p, col]);
+    const l = o.walk == null ? 0 : Math.sin(o.walk * 14), d = o.dir || 0, body = '#ffc23d', dark = '#e79a12';
+    add(-4, -2, 2.6, 2 - Math.max(0, l), dark); add(1.4, -2, 2.6, 2 - Math.max(0, -l), dark);
+    add(-5, -9, 10, 7, body);
+    if (o.push) add(d > 0 ? 5 : -7.5, -5.6, 2.5, 1.8, body);
+    else { add(-7, o.l ? -9.4 : -6, 2, 2, body); add(5, o.r ? -9.4 : -6, 2, 2, body); }
+    add(-5, -4, 10, 1.4, '#1fa35e'); add(d > 0 ? -4 : 2.4, -3, 1.6, 2, '#178a4e');
+    add(-5.4, -10.2, 10.8, 1.6, '#fff'); add(-4.4, -12, 8.8, 1.8, '#e0263c'); add(-3, -13.6, 6.4, 1.6, '#e0263c'); add(d > 0 ? -4.6 : 1, -15, 3.6, 1.6, '#e0263c'); add(d > 0 ? -6 : 4.2, -14.6, 1.8, 1.8, '#fff');
+    c.fillStyle = '#fff'; for (const q of R) c.fillRect(q[0] - 1.2, q[1] - 1.2, q[2] + 2.4, q[3] + 2.4);
+    for (const q of R) { c.fillStyle = q[4]; c.fillRect(q[0], q[1], q[2], q[3]); }
+    const e = d * 1.1; c.fillStyle = '#17120e';
+    for (const X of [-3.1, 1.7]) c.fillRect(x + (X + e) * p, y + (o.blink ? -6.4 : -7.4) * p, 1.4 * p, (o.blink ? .5 : 1.7) * p);
+    c.fillStyle = '#ff7d6b'; for (const X of [-4.2, 3]) c.fillRect(x + (X + e * .4) * p, y - 5.4 * p, 1.2 * p, .9 * p);
+  }
+  function gift(c, x, y, z, a, col) {
+    c.save(); c.translate(x, y - z / 2); c.rotate(a); c.fillStyle = '#fff'; c.fillRect(-z / 2 - 1, -z / 2 - 1, z + 2, z + 2); c.fillStyle = col[0]; c.fillRect(-z / 2, -z / 2, z, z);
+    c.fillStyle = col[1]; c.fillRect(-z * .1, -z / 2, z * .2, z); c.fillRect(-z / 2, -z * .12, z, z * .2);
+    for (const k of [-1, 1]) { c.beginPath(); c.ellipse(k * z * .2, -z * .6, z * .22, z * .13, k * -.5, 0, 7); c.fill(); } c.restore();
+  }
+  function ball(c, x, y, r, a) {
+    const g = c.createRadialGradient(x - r * .35, y - r * 1.35, r * .1, x, y - r, r * 1.05); g.addColorStop(0, '#fff'); g.addColorStop(1, '#cfe3f5');
+    c.fillStyle = g; c.beginPath(); c.arc(x, y - r, r, 0, 7); c.fill(); c.strokeStyle = 'rgba(60,110,160,.35)'; c.lineWidth = .8; c.stroke();
+    if (a != null) { c.beginPath(); c.arc(x, y - r, r * .6, a, a + 1.4); c.stroke(); }
+  }
+  const GIFTS = [['#e0263c', '#ffd23f'], ['#2a7de1', '#fff'], ['#8a3bd1', '#ffd23f'], ['#12a37a', '#ff5d8f']];
+  // t — sahna boshlanganidan beri o'tgan soniya; tx — archa o'rtasi, S — kattalik
+  function play(c, w, h, t, tx, tw, S) {
+    const gy = h - 6 * S, p = 2 * S, top = 58 + 6 * S, v = Math.max(105, w / 4.2);
+    c.fillStyle = '#e4f0fb'; c.beginPath(); c.moveTo(0, h); for (let x = 0; x <= w + 12; x += 12) c.lineTo(x, gy - 2 + Math.sin(x / 38) * 2.2); c.lineTo(w + 12, h); c.fill();
+    c.fillStyle = '#fff'; c.beginPath(); c.moveTo(0, h); for (let x = 0; x <= w + 12; x += 12) c.lineTo(x, gy + 1.5 + Math.sin(x / 38) * 2.2); c.lineTo(w + 12, h); c.fill();
+    // 1) tepadan o'tib, archa ustida sovg'a tashlaydi
+    const t1 = (tx + 30) / v, t2 = t1 + 2, t3 = t2 + (w + 40 - tx) / v;
+    GIFTS.forEach((g, i) => {
+      const u = (t - t1 - .2 - i * .4) / 1.15; if (u < 0) return;
+      const gx = tx + [-.42, .2, -.12, .46][i] * tw, z = [12, 13, 10, 10][i] * S, land = gy + 2 + (i === 2 ? 3 : 0);
+      if (u < 1) gift(c, lerp(tx + 8 * S, gx, u), top - 12 * S + (land - top + 12 * S) * (u * u * 1.25 - u * .25), z, u * 6.283, g);
+      else { const b = Math.min(1, (u - 1) * 2.6); gift(c, gx, land - Math.sin(b * 3.1416) * 7 * S, z, 0, g); }
+    });
+    if (t < t3) {
+      const x = t < t1 ? -30 + v * t : t < t2 ? tx : tx + v * (t - t2), stop = t >= t1 && t < t2, k = (t - t1) % .4 < .22;
+      c.fillStyle = 'rgba(255,255,255,.85)'; for (let i = 0; i < 6; i++) { const a = ((t * 2 + i / 6) % 1); c.globalAlpha = .85 * (1 - a); c.beginPath(); c.arc(x - (stop ? (i - 2.5) * 5 : a * 34) * S, top + 2 + Math.sin(i * 2) * 2, (4.5 - a * 2) * S, 0, 7); c.fill(); } c.globalAlpha = 1;
+      if (t < t2 - .5) { c.fillStyle = '#b5652b'; c.strokeStyle = '#fff'; c.lineWidth = 1.5; c.beginPath(); c.arc(x - 13 * S, top - 15 * S, 9 * S, 0, 7); c.fill(); c.stroke(); }
+      hero(c, x, top - (stop ? 0 : Math.abs(Math.sin(t * 14)) * 2 * S), p, stop ? { r: k, l: !k } : { walk: t, dir: 1 }); return;
+    }
+    // 2) pastda uchta qor to'pini yumalatib, qorbobo yasaydi
+    const R1 = 12 * S, R2 = 9 * S, R3 = 6.8 * S, sx = Math.max(60 * S, tx - tw / 2 - 36 * S), home = sx - R1 - 18 * S, back = Math.max(18 * S, sx - 105 * S);
+    const q = t - t3 - .3; if (q < 0) return;
+    const y1 = gy, y2 = gy - R1 * 1.72, y3 = y2 - R2 * 1.72;
+    let o = { dir: 1 }, x = home, y = gy;
+    const roll = (u, from, R, r0) => { const r = lerp(r0, R, u), bx = lerp(from, sx, u); ball(c, bx, gy, r, bx / 9); x = bx - r - 8.5 * S; o = { walk: t, dir: 1, push: 1 }; };
+    const lift = (u, R, Y) => { ball(c, sx - Math.sin(u * 3.1416) * 5 * S, lerp(gy - R1 * .9, Y, u), R); x = home; o = { dir: 1, l: 1, r: 1 }; y = gy - Math.sin(u * 3.1416) * 9 * S; };
+    const A = [3.2, .9, 1.8, .6, .9, 1.6, .6], at = A.reduce((a, d) => a.concat(a[a.length - 1] + d), [0]);
+    if (q >= at[1]) ball(c, sx, y1, R1);
+    if (q >= at[4]) ball(c, sx, y2, R2);
+    if (q >= at[7]) ball(c, sx, y3, R3);
+    const st = at.findIndex((a, i) => q >= a && q < at[i + 1]), u = st < 0 ? 1 : (q - at[st]) / A[st];
+    if (st === 0) roll(u, -16, R1, 2.5 * S);
+    else if (st === 1 || st === 4) { x = lerp(home, back - 10 * S, u); o = { walk: t, dir: -1 }; }
+    else if (st === 2) roll(u, back, R2, 2.5 * S);
+    else if (st === 5) roll(u, back, R3, 2.5 * S);
+    else if (st === 3) lift(u, R2, y2);
+    else if (st === 6) lift(u, R3, y3);
+    else {
+      const f = q - at[7], z = Math.min(1, f * 1.6), hy = y3 - R3;
+      c.save(); c.globalAlpha = z; c.strokeStyle = '#6b4423'; c.lineWidth = 1.6 * S; c.lineCap = 'round';
+      for (const k of [-1, 1]) { c.beginPath(); c.moveTo(sx + k * R2 * .85, y2 - R2 * 1.1); c.lineTo(sx + k * R2 * 1.9, y2 - R2 * 1.9); c.stroke(); }
+      c.fillStyle = '#17120e'; for (const k of [-1, 1]) { c.beginPath(); c.arc(sx + k * 2.4 * S, hy - 1.6 * S, 1 * S, 0, 7); c.fill(); }
+      for (const k of [.7, 1.2]) { c.beginPath(); c.arc(sx, y2 - R2 * k, .95 * S, 0, 7); c.fill(); }
+      c.fillStyle = '#ff7a1a'; c.beginPath(); c.moveTo(sx, hy - .8 * S); c.lineTo(sx + 7 * S, hy + .9 * S); c.lineTo(sx, hy + 1.6 * S); c.fill();
+      c.fillStyle = '#e0263c'; c.fillRect(sx - R3 * .8, y3 - 2.6 * S, R3 * 1.6, 2.4 * S);
+      const hy2 = y3 - R3 * 1.8 - (1 - z) * 16 * S; c.fillStyle = '#23262e'; c.fillRect(sx - 6.5 * S, hy2 - 1.6 * S, 13 * S, 2 * S); c.fillRect(sx - 4 * S, hy2 - 8 * S, 8 * S, 7 * S); c.fillStyle = '#e0263c'; c.fillRect(sx - 4 * S, hy2 - 3.4 * S, 8 * S, 1.8 * S);
+      c.restore();
+      if (f < .6) o = { dir: 1, r: 1 };
+      else if (f < 3) { o = { l: 1, r: 1 }; y = gy - Math.abs(Math.sin((f - .6) * 5.236)) * 10 * S; }
+      else { const m = f % 7; o = { r: m < 1.5 && m % .5 < .25, dir: m > 3 && m < 4.4 ? 1 : 0, blink: f % 3.3 < .14 }; }
+    }
+    hero(c, x, y, p, o);
+  }
+
   // Bitta joy (ilova tepasi yoki butun sahifa) uchun bezak
   const scenes = [], isOff = () => get('ny-off') === String(year);
   function scene(host, kind) {
-    let raf = 0, box, tree, size = '';
+    let raf = 0, box, tree, front, size = '', time = calm ? 999 : 0;
     const chip = document.createElement('button'); chip.type = 'button'; chip.className = 'ny-c';
     if (kind === 'adm') { const row = document.createElement('div'); row.className = 'wrap ny-r'; row.append(chip); host.firstElementChild.after(row); }
     else host.querySelector(kind === 'page' ? '.abox' : '.hero').prepend(chip);
@@ -84,6 +168,7 @@
     function snow() {
       cancelAnimationFrame(raf); if (!box || !host.clientWidth) return;
       const [x, w, h] = canvas(box.querySelector('canvas')), fl = Array.from({ length: Math.min(70, Math.round(w * h / 3600)) }, () => ({ x: Math.random() * w, y: Math.random() * h, r: 1 + Math.random() * 2.2, v: 10 + Math.random() * 20, s: Math.random() * 6 }));
+      const [c] = canvas(front), S = kind === 'page' ? 1.5 : 1, tw = tree.offsetWidth, tx = tree.offsetLeft + tw / 2;
       let last = 0;
       const draw = t => {
         if (!host.clientWidth) return; // yashirilgan sahifada ishlamaydi, qayta ochilsa ResizeObserver yoqadi
@@ -93,18 +178,20 @@
         const [R, G, B] = (getComputedStyle(host).backgroundColor.match(/[\d.]+/g) || [0, 0, 0]).map(Number);
         x.clearRect(0, 0, w, h); x.fillStyle = R * .3 + G * .59 + B * .11 > 200 ? '#8fc1ee' : '#fff'; x.globalAlpha = .6;
         for (const f of fl) { f.y += f.v * dt; if (f.y > h + 4) { f.y = -4; f.x = Math.random() * w; } x.beginPath(); x.arc(f.x + Math.sin(t / 1400 + f.s) * 7, f.y, f.r, 0, 7); x.fill(); }
+        time += dt; c.clearRect(0, 0, w, h); play(c, w, h, time, tx, tw, S);
       };
       raf = requestAnimationFrame(draw);
     }
     function paint() {
       const on = !isOff();
-      if (box) { box.remove(); tree.remove(); box = tree = null; } cancelAnimationFrame(raf);
+      if (box) { box.remove(); tree.remove(); front.remove(); box = tree = front = null; } cancelAnimationFrame(raf);
       host.classList.toggle('ny', on); chip.textContent = on ? (dec ? T.count : T.happy) : T.on; chip.setAttribute('aria-label', on ? chip.textContent + '. ' + T.off : T.on);
       if (!on) return;
       box = document.createElement('div'); box.className = 'ny-in'; box.setAttribute('aria-hidden', 'true'); box.innerHTML = '<canvas></canvas>' + garland(host); host.prepend(box);
       const tot = kind === 'app' && host.querySelector('.hero .tot');
-      tree = document.createElement('button'); tree.type = 'button'; tree.setAttribute('aria-label', T.tree); tree.innerHTML = TREE; tree.onclick = wish;
-      tree.className = 'ny-t ' + (kind === 'page' ? 'big' : kind === 'adm' ? 'adm' : !tot ? '' : tot.nextElementSibling ? 'sm' : 'up'); host.appendChild(tree);
+      tree = document.createElement('button'); tree.type = 'button'; tree.setAttribute('aria-label', T.tree); tree.innerHTML = TREE; tree.onclick = () => wish(() => { if (!calm) time = 0; });
+      tree.className = 'ny-t ' + (kind === 'page' ? 'big' : kind === 'adm' || tot ? 'sm' : ''); host.appendChild(tree);
+      front = document.createElement('canvas'); front.className = 'ny-f'; front.setAttribute('aria-hidden', 'true'); host.appendChild(front);
       snow();
     }
     scenes.push(paint); paint();
@@ -114,7 +201,7 @@
       const w = host.clientWidth, z = w + 'x' + host.clientHeight; if (z === size) return; size = z; if (!w) return;
       if (box) { box.querySelector('.ny-g').outerHTML = garland(host); snow(); }
       // 1–3-yanvar: ilova birinchi ochilganda bir marta tabrik
-      if (kind === 'app' && md <= '01-03' && get('ny-wish') !== String(year) && !isOff()) { set('ny-wish', String(year)); setTimeout(wish, 500); }
+      if (kind === 'app' && md <= '01-03' && get('ny-wish') !== String(year) && !isOff()) { set('ny-wish', String(year)); setTimeout(() => wish(), 500); }
     }).observe(host);
   }
   document.querySelectorAll('#auth,#lock,#blank').forEach(h => { if (h.querySelector('.abox')) scene(h, 'page'); });
