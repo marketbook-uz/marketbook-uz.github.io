@@ -184,7 +184,7 @@ function render() {
     const pcs = items.reduce((t, x) => t + (x.qty || 0), 0);
     const val = items.reduce((t, x) => t + (x.qty || 0) * (x.price || 0), 0);
     const noP = items.filter(x => x.qty > 0 && !x.price).length;
-    if (!$('shopTop')) put('v-shop', `<div id="shopTop"></div><div class="bar"><input id="sq2" type="search" placeholder="Маҳсулот қидириш" aria-label="Маҳсулот қидириш"><button id="addS" class="pri">+ Маҳсулот</button></div><button id="allP" type="button" style="width:100%;margin-top:10px">Ҳаммасига бир хил нарх қўйиш</button><ul id="slist"></ul>`);
+    if (!$('shopTop')) put('v-shop', `<div id="shopTop"></div><div class="bar"><input id="sq2" type="search" placeholder="Маҳсулот қидириш" aria-label="Маҳсулот қидириш"><button id="addS" class="pri">+ Маҳсулот</button></div><button id="allP" type="button" style="width:100%;margin-top:10px">Танлаб нарх қўйиш</button><ul id="slist"></ul>`);
     $('allP').hidden = items.length < 2;
     const sq = $('sq2').value.trim().toLowerCase();
     const list = items.filter(x => (x.name || '').toLowerCase().includes(sq)).sort((a, b) => (a.name || '').localeCompare(b.name || ''));
@@ -563,22 +563,29 @@ function shopAdd() {
       save('shop/' + uid(), { name, qty: num(fd.get('qty')), price: num(fd.get('price')), date: today(), time: nowTime() }); render();
     });
 }
-// Ҳамма маҳсулотга бирдан нарх қўяди. Сони, номи ўзгармайди
+// Белгиланган маҳсулотларга бирдан нарх қўяди. Сони, номи ўзгармайди
 function priceAll() {
-  const noP = Object.values(stock).filter(x => !x.price).length, all = Object.keys(stock).length;
-  openForm(`<h2>Ҳаммасига нарх</h2>
-    <p>Дўкондаги ${all} хил маҳсулотга бирдан қўйилади. Сони ўзгармайди.</p>
-    ${field('Нархи (1 та), сўм', `<input name="price" data-n inputmode="numeric" required placeholder="0">`)}
-    ${noP && noP < all ? `<label style="display:flex;gap:10px;align-items:center;margin:0 0 16px"><input type="checkbox" name="only" style="width:22px;height:22px;flex:none"><span>Фақат нархи ёзилмаганларга (${noP} та)</span></label>` : ''}
+  const list = Object.entries(stock).sort(([, a], [, b]) => (a.name || '').localeCompare(b.name || ''));
+  openForm(`<h2>Танлаб нарх қўйиш</h2>
+    <div class="pkb"><button type="button" class="sm" data-pk="all">Ҳаммаси</button>${list.some(([, x]) => !x.price) ? '<button type="button" class="sm" data-pk="nop">Нархи йўқлари</button>' : ''}<button type="button" class="sm" data-pk="none">Тозалаш</button></div>
+    <div class="pkl">${list.map(([id, x]) => `<label><input type="checkbox" name="id" value="${esc(id)}"${x.price ? '' : ' data-nop'}><b>${esc(x.name)}</b><span>${x.price ? fmt(x.price) + ' сўм' : 'нархи йўқ'}</span></label>`).join('')}</div>
+    ${field('Белгиланганларнинг нархи (1 та), сўм', `<input name="price" data-n inputmode="numeric" placeholder="0">`)}
+    <div class="aerr" id="pkE" role="alert"></div>
     ${btns('Қўйиш')}`, fd => {
-      const price = num(fd.get('price')); if (!price) { toast('Нархни ёзинг'); return false; }
-      setPrices(price, !!fd.get('only')).catch(e => { $('toast').hidden = true; err(e); });
+      const price = num(fd.get('price')), ids = fd.getAll('id');
+      if (!ids.length) { txt('pkE', 'Аввал маҳсулотни белгиланг'); return false; }
+      if (!price) { txt('pkE', 'Нархни ёзинг'); $('frm').price.focus(); return false; }
+      setPrices(price, ids).catch(e => { $('toast').hidden = true; err(e); });
     });
+  const boxes = [...$('frm').querySelectorAll('.pkl input')], ok = $('frm').querySelector('[type=submit]');
+  const count = () => { const n = boxes.filter(b => b.checked).length; txt('pkE', ''); txt(ok, n ? `${n} тасига қўйиш` : 'Қўйиш'); };
+  $('frm').querySelector('.pkl').onchange = count;
+  $('frm').querySelector('.pkb').onclick = e => { const k = e.target.dataset.pk; if (!k) return; boxes.forEach(b => { b.checked = k === 'all' || k === 'nop' && 'nop' in b.dataset; }); count(); };
 }
-async function setPrices(price, only) {
+async function setPrices(price, ids) {
   toast('Сақланмоқда…'); lastDel = null;
   await loadAll(); // бошқа телефонда ўзгарган сонларни эскиси билан босиб юбормаслик учун
-  const list = Object.entries(stock).filter(([, x]) => (only ? !x.price : x.price !== price));
+  const list = Object.entries(stock).filter(([id, x]) => ids.includes(id) && x.price !== price);
   if (!list.length) { render(); return toast('Ўзгартирадиган нарса йўқ'); }
   const at = new Date().toISOString(), rows = list.map(([id, x]) => ({ merchant_id: me.id, kind: 'shop', id, data: { ...x, price, date: today(), time: nowTime() }, updated_at: at }));
   for (let i = 0; i < rows.length; i += 400) { const { error } = await sb.from('records').upsert(rows.slice(i, i + 400), { onConflict: 'merchant_id,kind,id' }); if (error) throw error; }
