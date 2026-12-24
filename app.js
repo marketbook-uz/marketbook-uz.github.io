@@ -184,7 +184,8 @@ function render() {
     const pcs = items.reduce((t, x) => t + (x.qty || 0), 0);
     const val = items.reduce((t, x) => t + (x.qty || 0) * (x.price || 0), 0);
     const noP = items.filter(x => x.qty > 0 && !x.price).length;
-    if (!$('shopTop')) put('v-shop', `<div id="shopTop"></div><div class="bar"><input id="sq2" type="search" placeholder="Маҳсулот қидириш" aria-label="Маҳсулот қидириш"><button id="addS" class="pri">+ Маҳсулот</button></div><ul id="slist"></ul>`);
+    if (!$('shopTop')) put('v-shop', `<div id="shopTop"></div><div class="bar"><input id="sq2" type="search" placeholder="Маҳсулот қидириш" aria-label="Маҳсулот қидириш"><button id="addS" class="pri">+ Маҳсулот</button></div><button id="allP" type="button" style="width:100%;margin-top:10px">Ҳаммасига бир хил нарх қўйиш</button><ul id="slist"></ul>`);
+    $('allP').hidden = items.length < 2;
     const sq = $('sq2').value.trim().toLowerCase();
     const list = items.filter(x => (x.name || '').toLowerCase().includes(sq)).sort((a, b) => (a.name || '').localeCompare(b.name || ''));
     put('shopTop', `<div class="ss"><div style="grid-column:1/-1"><span>Дўкондаги ҳамма маҳсулот пули</span><b style="font-size:38px">${fmt(val)} <small style="font-size:16px">сўм</small></b>${noP ? `<span style="color:var(--acc)">${noP} та маҳсулотнинг нархи ёзилмаган</span>` : ''}</div><div><span>Дўконда жами</span><b>${fmt(pcs)} та</b></div><div><span>Маҳсулот турлари</span><b>${items.length}</b></div></div>`);
@@ -562,6 +563,29 @@ function shopAdd() {
       save('shop/' + uid(), { name, qty: num(fd.get('qty')), price: num(fd.get('price')), date: today(), time: nowTime() }); render();
     });
 }
+// Ҳамма маҳсулотга бирдан нарх қўяди. Сони, номи ўзгармайди
+function priceAll() {
+  const noP = Object.values(stock).filter(x => !x.price).length, all = Object.keys(stock).length;
+  openForm(`<h2>Ҳаммасига нарх</h2>
+    <p>Дўкондаги ${all} хил маҳсулотга бирдан қўйилади. Сони ўзгармайди.</p>
+    ${field('Нархи (1 та), сўм', `<input name="price" data-n inputmode="numeric" required placeholder="0">`)}
+    ${noP && noP < all ? `<label style="display:flex;gap:10px;align-items:center;margin:0 0 16px"><input type="checkbox" name="only" style="width:22px;height:22px;flex:none"><span>Фақат нархи ёзилмаганларга (${noP} та)</span></label>` : ''}
+    ${btns('Қўйиш')}`, fd => {
+      const price = num(fd.get('price')); if (!price) { toast('Нархни ёзинг'); return false; }
+      setPrices(price, !!fd.get('only')).catch(e => { $('toast').hidden = true; err(e); });
+    });
+}
+async function setPrices(price, only) {
+  toast('Сақланмоқда…'); lastDel = null;
+  await loadAll(); // бошқа телефонда ўзгарган сонларни эскиси билан босиб юбормаслик учун
+  const list = Object.entries(stock).filter(([, x]) => (only ? !x.price : x.price !== price));
+  if (!list.length) { render(); return toast('Ўзгартирадиган нарса йўқ'); }
+  const at = new Date().toISOString(), rows = list.map(([id, x]) => ({ merchant_id: me.id, kind: 'shop', id, data: { ...x, price, date: today(), time: nowTime() }, updated_at: at }));
+  for (let i = 0; i < rows.length; i += 400) { const { error } = await sb.from('records').upsert(rows.slice(i, i + 400), { onConflict: 'merchant_id,kind,id' }); if (error) throw error; }
+  const prev = list.map(([id, x]) => ['shop/' + id, { ...x }]);
+  rows.forEach(r => apply('shop/' + r.id, r.data)); okSaved(); render();
+  lastDel = prev; toast(`${list.length} та маҳсулотга ${fmt(price)} сўм қўйилди`);
+}
 function stockForm(id) {
   const x = stock[id]; if (!x) return;
   const cq = x.qty || 0;
@@ -646,7 +670,7 @@ $('gear').onclick = () => { view = 'settings'; render(); scrollTo(0, 0); };
 $('subWarn').onclick = () => $('gear').click();
 $('q').addEventListener('input', render);
 $('v-shop').addEventListener('input', e => { if (e.target.id === 'sq2') render(); });
-$('v-shop').addEventListener('click', e => { if (e.target.id === 'addS') shopAdd(); });
+$('v-shop').addEventListener('click', e => { if (e.target.id === 'addS') shopAdd(); else if (e.target.id === 'allP') priceAll(); });
 $('v-need').addEventListener('click', e => {
   if (e.target.id === 'addN') return needAdd();
   const g = e.target.closest('[data-got]'), d = e.target.closest('[data-ndel]');
