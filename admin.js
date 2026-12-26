@@ -24,6 +24,8 @@ const errMsg = e => {
   if (/cannot_delete_admin/.test(m)) return 'Admin hisobini oʻchirib boʻlmaydi';
   if (/not_admin/.test(m)) return 'Ruxsat yoʻq';
   if (/daftar_admin_(extend|stop)_prime|prime_until/.test(m)) return 'Prime uchun avval yangi SQLni ishga tushiring';
+  if (/no_backup/.test(m)) return 'Bu nusxa endi yoʻq (yangisi oʻrnini egallagan)';
+  if (/no_client/.test(m)) return 'Bu mijoz nusxada yoʻq';
   if (/function .* does not exist|Could not find the function/i.test(m)) return 'Admin funksiyalari hali oʻrnatilmagan (admin.sql)';
   if (/Failed to fetch|NetworkError|Load failed/i.test(m)) return 'Internet yoʻq. Qayta urinib koʻring';
   return 'Xato: ' + m;
@@ -283,6 +285,75 @@ async function sendText(m, first) {
   }
 }
 
+/* ---------- zaxira nusxa: butun baza, oxirgi 5 tasi (supabase/zaxira.sql) ---------- */
+let zx = null; // { auto, items } | null: hali oʻrnatilmagan yoki yuklanmagan
+const zTime = t => { const p = Object.fromEntries(new Intl.DateTimeFormat('en-GB', { timeZone: 'Asia/Tashkent', year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).formatToParts(new Date(t)).map(x => [x.type, x.value])); const d = `${p.year}-${p.month}-${p.day}`; return (d === tashToday() ? 'bugun' : dstr(d)) + ' ' + p.hour + ':' + p.minute; };
+const zMissing = e => /Could not find the function|does not exist/i.test(String(e?.message || ''));
+async function zxLoad() {
+  const { data, error } = await sb.rpc('daftar_admin_backup_list');
+  if (error) { zx = null; $('zxS').textContent = zMissing(error) ? 'Hali yoqilmagan. Bosing' : errMsg(error); return error; }
+  zx = data; const a = zx.items[0]; $('zxS').textContent = a ? `Oxirgisi: ${zTime(a.checked)} · ${zx.items.length} ta nusxa` : 'Hali nusxa yoʻq';
+}
+// Panel ochilganda: oxirgi tekshiruvdan 20 soat oʻtgan boʻlsa, oʻzi nusxa oladi (avtomatik vaqt ishlamay qolsa ham)
+async function zxCheck() {
+  if (await zxLoad()) return;
+  if (zx.items[0] && Date.now() - Date.parse(zx.items[0].checked) < 20 * 36e5) return;
+  const { error } = await sb.rpc('daftar_admin_backup_now'); if (!error) zxLoad();
+}
+async function zxSheet() {
+  const err = await zxLoad();
+  if (err && !zMissing(err)) return toast(errMsg(err));
+  if (err) {
+    openSheet(`<h2>💾 Zaxira nusxani yoqish</h2><p>Bir marta qilinadi, keyin hammasi oʻzi ishlaydi:</p>
+      <div class="kv">1. «Kodni nusxalash»ni bosing.
+2. «Supabase’ni ochish»ni bosing. Kerak boʻlsa, kiring.
+3. Boʻsh joyga kodni qoʻying va Run’ni bosing.
+4. Shu yerga qaytib, sahifani yangilang.</div>
+      <button type="button" class="acc" style="width:100%;margin-bottom:8px" id="zCopy">Kodni nusxalash</button>
+      <a class="paycall" target="_blank" rel="noopener" href="https://supabase.com/dashboard/project/${esc(new URL(CFG.url).hostname.split('.')[0])}/sql/new">Supabase’ni ochish</a>
+      <button type="button" style="width:100%;margin-top:8px" data-close>Yopish</button>`);
+    const sql = fetch('supabase/zaxira.sql', { cache: 'no-cache' }).then(r => { if (!r.ok) throw new Error('yuklanmadi'); return r.text(); }); let text = ''; sql.then(t => { text = t; }, () => {});
+    $('zCopy').onclick = () => text ? copy(text, 'Kod nusxalandi') : toast('Kod yuklanyapti, yana bir bosing');
+    return;
+  }
+  openSheet(`<h2>💾 Zaxira nusxa</h2>
+    <p style="margin:0 0 12px;color:var(--mut)">Hamma mijoz, qarz, tovar va sotuvlar. ${zx.auto ? 'Har kecha 02:30 da oʻzi olinadi.' : 'Shu panelni ochganingizda oʻzi olinadi.'} Oxirgi 5 tasi turadi, yangisi kelsa eng eskisi oʻchadi.</p>
+    <button type="button" class="acc" style="width:100%" id="zNow">Hozir nusxa olish</button>
+    ${zx.items.map((a, i) => `<div class="zr"><b>${i ? '' : '🟢 '}${zTime(a.at)}</b><span class="s">${esc(a.why)} · ${fmtSom(a.clients)} hisob · ${fmtSom(a.records)} yozuv</span><div class="g2"><button type="button" data-zget="${+a.id}">Yuklab olish</button><button type="button" data-zres="${+a.id}">Tiklash</button></div></div>`).join('')}
+    <button type="button" style="width:100%;margin-top:12px" data-close>Yopish</button>`);
+  $('zNow').onclick = async () => {
+    $('zNow').disabled = true; const old = zx.items[0]?.id;
+    const { data, error } = await sb.rpc('daftar_admin_backup_now');
+    if (error) { toast(errMsg(error)); if ($('zNow')) $('zNow').disabled = false; return; }
+    if ($('zNow')) await zxSheet(); toast(data === old ? 'Oxirgi nusxadan beri hech narsa oʻzgarmagan ✓' : 'Nusxa olindi ✓');
+  };
+  $('sh').querySelectorAll('[data-zget]').forEach(b => b.onclick = async () => {
+    b.disabled = true; const { data, error } = await sb.rpc('daftar_admin_backup_get', { p_id: +b.dataset.zget }); b.disabled = false;
+    if (error) return toast(errMsg(error));
+    const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([JSON.stringify(data)], { type: 'application/json' }));
+    a.download = `marketbook-hammasi-${String(data.at).slice(0, 10)}.json`; document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 4000);
+    toast('Yuklab olindi. Ichida mijozlar maʼlumoti bor, hech kimga yubormang');
+  });
+  $('sh').querySelectorAll('[data-zres]').forEach(b => b.onclick = () => zxRestore(+b.dataset.zres));
+}
+async function zxRestore(id) {
+  const at = zTime(zx.items.find(x => x.id === id).at), { data, error } = await sb.rpc('daftar_admin_backup_clients', { p_id: id });
+  if (error) return toast(errMsg(error));
+  openSheet(`<h2>Kimni tiklaymiz?</h2><p style="margin:0 0 12px;color:var(--mut)">Nusxa: <b>${at}</b>. Yozuvlar shu paytdagi holatga qaytadi, keyin yozilganlari oʻchadi. Parol va toʻlov muddati oʻzgarmaydi. Oʻchib ketgan hisob toʻliq qayta ochiladi.</p>
+    ${data.map(c => `<button type="button" class="zc" data-zm="${esc(c.id)}">${esc(c.shop || 'Nomsiz')}<small>${esc(phoneFmt(c.phone))} · ${fmtSom(c.records)} yozuv${c.gone ? ' · <span class="g">hozir oʻchirilgan</span>' : ''}</small></button>`).join('')}
+    <button type="button" class="zc" data-zm="" style="color:var(--acc);margin-top:14px">Hammasini tiklash<small>${data.length} ta hisob, faqat katta muammo boʻlganda</small></button>
+    <button type="button" style="width:100%;margin-top:4px" data-close>Bekor</button>`);
+  $('sh').querySelectorAll('[data-zm]').forEach(b => b.onclick = async () => {
+    const c = data.find(x => x.id === b.dataset.zm), who = c ? `«${c.shop || phoneFmt(c.phone)}»` : `HAMMA ${data.length} ta mijoz`;
+    if (!confirm(`${who} yozuvlari ${at} holatiga qaytadi. Undan keyin yozilganlari oʻchadi. Davom etaylikmi? (Hozirgi holatdan ham nusxa olinadi)`)) return;
+    $('sh').querySelectorAll('button').forEach(x => x.disabled = true);
+    const r = await sb.rpc('daftar_admin_backup_restore', { p_id: id, p_merchant: c ? c.id : null });
+    if (r.error) { $('sh').querySelectorAll('button').forEach(x => x.disabled = false); return toast(errMsg(r.error)); }
+    closeSheet(); load(); zxLoad(); toast(`Tiklandi: ${r.data.clients} ta hisob, ${fmtSom(r.data.records)} yozuv ✓`);
+  });
+}
+$('zx').onclick = zxSheet;
+
 /* ---------- hodisalar ---------- */
 $('list').addEventListener('click', e => { const r = e.target.closest('[data-m]'); if (r) merchantSheet(r.dataset.m); });
 $('q').addEventListener('input', render);
@@ -314,7 +385,7 @@ async function start(user) {
   if (!me) { $('auth').hidden = false; return; }
   const { data, error } = await sb.rpc('daftar_is_admin');
   if (error || data !== true) { $('deny').hidden = false; if (error) $('deny').querySelector('.lead').textContent = errMsg(error); return; }
-  $('adm').hidden = false; load();
+  $('adm').hidden = false; load(); zxCheck();
 }
 
 if (!window.supabase || !CFG.url) { document.body.innerHTML = '<p style="padding:20px">Sozlamalar topilmadi.</p>'; }

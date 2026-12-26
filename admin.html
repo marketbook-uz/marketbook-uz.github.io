@@ -62,6 +62,9 @@
   .rem .rbtn{display:grid;grid-template-columns:repeat(3,1fr);gap:6px}
   .rem .rbtn a,.rem .rbtn button{min-height:40px;font-size:14px;display:flex;align-items:center;justify-content:center;text-decoration:none;color:inherit;border:1px solid color-mix(in srgb,var(--mut) 40%,transparent);border-radius:10px;background:var(--card);padding:0 6px}
   .rem .rbtn .tg{background:#2aabee;color:#fff;border-color:#2aabee}
+  .zbtn{display:flex;width:100%;align-items:center;justify-content:space-between;gap:10px;text-align:left;background:var(--card);border:0;border-radius:14px;padding:12px 14px;margin-bottom:12px;min-height:60px}.zbtn b{display:block;font-size:16px}.zbtn small{color:var(--mut);font-size:13px;font-weight:400}.zbtn i{font-style:normal;color:var(--mut);font-size:22px}
+  .zr{padding:12px 0;border-bottom:1px solid var(--line)}.zr b{font-size:16px}.zr .s{display:block;color:var(--mut);font-size:13px;margin:2px 0 8px}.zr .g2 button{min-height:44px;font-size:15px}
+  .zc{display:block;width:100%;text-align:left;min-height:56px;margin-bottom:8px;padding:8px 14px}.zc small{display:block;color:var(--mut);font-weight:400;font-size:13px}.zc .g{color:var(--acc)}
   #rem[hidden],#ov[hidden],#auth[hidden],#adm[hidden],#deny[hidden]{display:none}
 </style>
 </head>
@@ -110,6 +113,7 @@
     <p class="remp">Muddati 3 kun ichida tugaydigan yoki yaqinda tugaganlar. Tugmani bosing — tayyor xabar ochiladi.</p>
     <ul id="remL"></ul>
   </section>
+  <button type="button" class="zbtn" id="zx"><span><b>💾 Zaxira nusxa</b><small id="zxS">Tekshirilmoqda…</small></span><i>›</i></button>
   <div class="bar"><input id="q" type="search" placeholder="Raqam yoki doʻkon nomi" aria-label="Qidirish"><button id="add" class="pri">+ Hisob ochish</button></div>
   <div class="filt" id="filt">
     <button data-f="all" class="on">Hammasi</button>
@@ -129,7 +133,7 @@
 
 <script src="config.js"></script>
 <script src="vendor/supabase-2.120.0.js"></script>
-<script src="admin.js?v=20"></script>
+<script src="admin.js?v=21"></script>
 <script src="newyear.js?v=14"></script>
 </body>
 </html>
