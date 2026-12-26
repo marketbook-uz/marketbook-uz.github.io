@@ -27,6 +27,7 @@
   .it{display:flex;align-items:center;gap:12px;width:100%;text-align:left;background:var(--card);border:0;border-radius:14px;padding:12px 14px;margin-bottom:8px;color:inherit;font:inherit;min-height:62px;cursor:pointer}
   .it .who{flex:1;min-width:0}.it b{display:block;font-size:18px;overflow-wrap:anywhere}.it .who span{font-size:13px;color:var(--mut)}
   .it .n{flex:none;font:800 26px "Roboto Condensed",sans-serif;white-space:nowrap}.it .n small{font:500 14px Roboto,sans-serif;color:var(--mut)}
+  .sm{background:var(--card);border-radius:14px;padding:12px 14px;margin-bottom:12px}.sm span{display:block;font-size:14px;color:var(--mut)}.sm b{font:800 32px/1.15 "Roboto Condensed",sans-serif;overflow-wrap:anywhere}.sm b small{font-size:16px}.sm .np,.it .who .np{color:var(--acc)}
   .no{flex:none;border-radius:99px;padding:6px 14px;font-size:15px;font-weight:600;background:color-mix(in srgb,var(--acc) 16%,transparent);color:var(--acc)}
   .stp{display:flex;gap:8px;margin-bottom:12px}.stp button{flex:none;width:60px;padding:0;font-size:26px;min-height:54px}.stp input{flex:1;min-width:0;text-align:center;font:800 28px "Roboto Condensed",sans-serif;min-height:54px}
   .back{border:0;background:none;padding:0;min-height:44px;color:var(--mut);font-size:16px}
@@ -50,7 +51,7 @@
 </header>
 <main class="wrap">
   <div id="warn" class="note" role="alert" hidden></div>
-  <section id="vList"><div class="dhead"><input id="q" type="search" placeholder="Tovar qidirish" aria-label="Tovar qidirish" autocomplete="off" style="flex:1;min-width:0"><button type="button" class="acc" id="add">+ Tovar</button></div><div id="list"></div></section>
+  <section id="vList"><div class="dhead"><input id="q" type="search" placeholder="Tovar qidirish" aria-label="Tovar qidirish" autocomplete="off" style="flex:1;min-width:0"><button type="button" class="acc" id="add">+ Tovar</button></div><div id="sum"></div><div id="list"></div></section>
   <section id="vSet" class="st" hidden></section>
 </main>
 </div>
@@ -76,7 +77,7 @@ const newId = p => p + Date.now().toString(36) + Math.random().toString(36).slic
 const COLORS = [['', 'Apelsin', '#ff4a1c'], ['bordo', 'Bordo', '#8e1b3a'], ['kok', 'Koʻk', '#1f5fd1'], ['binafsha', 'Binafsha', '#6a3bc9'], ['qora', 'Qora', '#111111'], ['oq', 'Oq', '#ffffff']];
 const PLAN = ['2 oylik', '6 oylik', '1 yillik'];
 
-// mitems: { name, qty, date, time } — qty 0 boʻlsa «Yoʻq»
+// mitems: { name, qty, price (1 dona, soʻm), date, time } — qty 0 boʻlsa «Yoʻq»
 let db = { mitems: {} };
 let sb, me, tt, paid = null, prime = null, isPrime = false, view = 'list', filt = 'all';
 const list = () => Object.values(db.mitems).sort((a, b) => a.name.localeCompare(b.name));
@@ -137,8 +138,10 @@ function render() {
   $('vList').hidden = view !== 'list'; $('vSet').hidden = view !== 'set';
   $('tot').innerHTML = [['all', all.length, 'Hammasi'], ['bor', bor, 'Bor'], ['yoq', all.length - bor, 'Yoʻq']].map(([k, n, t]) => `<button type="button" data-f="${k}" class="${filt === k ? 'on' : ''}" aria-pressed="${filt === k}"><b>${fmt(n)}</b><span>${t}</span></button>`).join('');
   if (view === 'set') return renderSet();
+  const val = all.reduce((t, x) => t + (x.qty || 0) * (x.price || 0), 0), noP = all.filter(x => !x.price).length;
+  $('sum').innerHTML = all.length ? `<div class="sm"><span>Doʻkondagi hamma tovar puli</span><b>${fmt(val)} <small>soʻm</small></b>${noP ? `<span class="np">${noP} ta tovarning narxi yozilmagan</span>` : ''}</div>` : '';
   const q = $('q').value.trim(), a = all.filter(x => (filt === 'all' || (filt === 'bor') === x.qty > 0) && found(x.name, q)).sort((x, y) => found(y.name, q) - found(x.name, q));
-  $('list').innerHTML = a.length ? a.map(x => `<button class="it" type="button" data-it="${esc(x.id)}"><span class="who"><b>${esc(x.name)}</b>${x.date ? `<span>Oʻzgardi: ${dstr(x.date)} ${esc(x.time || '')}</span>` : ''}</span>${x.qty > 0 ? `<span class="n">${fmt(x.qty)} <small>ta</small></span>` : '<span class="no">Yoʻq</span>'}</button>`).join('')
+  $('list').innerHTML = a.length ? a.map(x => `<button class="it" type="button" data-it="${esc(x.id)}"><span class="who"><b>${esc(x.name)}</b><span style="display:block"${x.price ? '' : ' class="np"'}>${x.price ? `${fmt(x.price)} soʻm${x.qty > 1 ? ` · jami ${fmt(x.qty * x.price)} soʻm` : ''}` : 'narxi yozilmagan'}</span>${x.date ? `<span>Oʻzgardi: ${dstr(x.date)} ${esc(x.time || '')}</span>` : ''}</span>${x.qty > 0 ? `<span class="n">${fmt(x.qty)} <small>ta</small></span>` : '<span class="no">Yoʻq</span>'}</button>`).join('')
     : `<p class="empty">${!all.length ? 'Hali tovar yoʻq. «+ Tovar» tugmasini bosib, doʻkondagi tovarlarni qoʻshing.' : q ? 'Topilmadi' : filt === 'yoq' ? 'Hammasi bor ✓' : 'Doʻkonda hozir hech narsa yoʻq'}</p>`;
 }
 const moneyFmt = e => { if (!e.target.matches('[data-n]')) return; const v = e.target.value.replace(/\D/g, '').slice(0, 11); e.target.value = v ? fmt(+v) : ''; };
@@ -146,25 +149,28 @@ const moneyFmt = e => { if (!e.target.matches('[data-n]')) return; const v = e.t
 /* ---------- tovar qoʻshish / oʻzgartirish ---------- */
 const close = () => { $('ov').hidden = true; $('sh').innerHTML = ''; };
 function form(x) {
-  const isNew = !x; x = x || { id: newId('m'), name: '', qty: 0 };
+  const isNew = !x; x = x || { id: newId('m'), name: '', qty: 0, price: 0 };
   $('sh').innerHTML = `<h2>${isNew ? 'Yangi tovar' : 'Tovar'}</h2><form id="f" novalidate>
     <label class="f"><span>Nomi</span><input id="fN" value="${esc(x.name)}" placeholder="Tovar nomi" autocomplete="off" maxlength="80"></label>
     <div class="f" style="margin-bottom:6px"><span>Doʻkonda nechta bor (0 boʻlsa — Yoʻq)</span></div>
     <div class="stp"><button type="button" data-d="-1" aria-label="Bittaga kamaytirish">−</button><input id="fQ" data-n inputmode="numeric" autocomplete="off" placeholder="0" value="${x.qty ? fmt(x.qty) : ''}" aria-label="Soni"><button type="button" data-d="1" aria-label="Bittaga koʻpaytirish">+</button></div>
+    <label class="f"><span>Narxi (1 dona), soʻm</span><input id="fP" data-n inputmode="numeric" autocomplete="off" placeholder="0" value="${x.price ? fmt(x.price) : ''}"></label>
+    <p class="calc" id="fS" style="margin:0 0 4px"></p>
     <div class="aerr" id="fE" role="alert"></div>
     <div class="g2"><button type="button" id="fC">Bekor</button><button type="submit" class="acc" id="fGo">${isNew ? 'Qoʻshish' : 'Saqlash'}</button></div>
     ${isNew ? '' : '<button type="button" id="fDel" style="width:100%;margin-top:10px;color:var(--acc)">Roʻyxatdan oʻchirish</button>'}</form>`;
   $('toast').hidden = true; $('ov').hidden = false; if (isNew) setTimeout(() => $('fN')?.focus(), 50);
   $('fC').onclick = close;
-  $('f').oninput = e => { $('fE').textContent = ''; moneyFmt(e); };
-  $('f').querySelector('.stp').onclick = e => { const b = e.target.closest('[data-d]'); if (!b) return; const n = Math.max(0, num($('fQ').value) + +b.dataset.d); $('fQ').value = n ? fmt(n) : ''; };
+  const calc = () => { const n = num($('fQ').value), p = num($('fP').value); $('fS').textContent = n && p ? `Jami: ${fmt(n)} × ${fmt(p)} = ${fmt(n * p)} soʻm` : ''; }; calc();
+  $('f').oninput = e => { $('fE').textContent = ''; moneyFmt(e); calc(); };
+  $('f').querySelector('.stp').onclick = e => { const b = e.target.closest('[data-d]'); if (!b) return; const n = Math.max(0, num($('fQ').value) + +b.dataset.d); $('fQ').value = n ? fmt(n) : ''; calc(); };
   $('f').onsubmit = async e => {
     e.preventDefault();
-    const name = $('fN').value.trim().replace(/\s+/g, ' '), qty = num($('fQ').value);
+    const name = $('fN').value.trim().replace(/\s+/g, ' '), qty = num($('fQ').value), price = num($('fP').value);
     if (!name) { $('fE').textContent = 'Nomini yozing'; return $('fN').focus(); }
     if (list().some(y => y.id !== x.id && y.name.toLowerCase() === name.toLowerCase())) return $('fE').textContent = 'Bu tovar roʻyxatda bor';
     $('fGo').disabled = true;
-    const err = await save('mitems', x.id, { name, qty, date: today(), time: nowTime() });
+    const err = await save('mitems', x.id, { name, qty, price, date: today(), time: nowTime() });
     if (err) { if ($('fGo')) { $('fGo').disabled = false; $('fE').textContent = 'Saqlanmadi: ' + err + '. Internetni tekshiring.'; } else warn('Saqlanmadi: ' + err); return; }
     close(); render(); toast(isNew ? name + ' qoʻshildi' : 'Saqlandi');
   };
