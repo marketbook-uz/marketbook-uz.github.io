@@ -68,6 +68,7 @@
 <script src="../../config.js"></script>
 <script src="../../vendor/supabase-2.120.0.js"></script>
 <script src="../../prime/reports.js?v=15"></script>
+<script src="../../prime/yozuv.js?v=1"></script>
 <script>
 {
 // MEDGO magazini hisoboti. Bosh sahifa: doʻkonda nima bor, nima yoʻq.
@@ -76,6 +77,10 @@ const CFG = window.DAFTAR_CONFIG || {};
 // ?demo=1 : hisobsiz koʻrib chiqish. Yozuvlar bazaga emas, faqat shu telefonga saqlanadi.
 const DEMO = new URLSearchParams(location.search).get('demo') === '1', DKEY = 'medgo-demo';
 const $ = i => document.getElementById(i);
+// Yozuv: lotin (asosiy) yoki kirill. u() — foydalanuvchi matni, oʻgirilmaydi
+const SKEY = DEMO ? DKEY + '-script' : 'daftar-script', ls = k => { try { return localStorage.getItem(k); } catch (e) { return null; } };
+Yozuv.start(ls(SKEY) === 'cyr');
+const u = Yozuv.u, ask = m => confirm(Yozuv.T(m));
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
 const fmt = n => (n < 0 ? '−' : '') + String(Math.round(Math.abs(+n || 0))).replace(/\B(?=(\d{3})+(?!\d))/g, ' ');
@@ -97,7 +102,7 @@ const inCat = (x, id) => { const c = catOf(id); return !c || (c.sub ? c.sub.some
 // mitems: { name, cat, qty, price (1 dona, soʻm), date, time } — qty 0 boʻlsa «Yoʻq»
 // msales: { item (tovar id), name, cat, qty, base (asosiy narx), price (sotilgan narx), amount, date, time, ts, void (bekor qilingan) }
 let db = { mitems: {}, msales: {} };
-let sb, me, tt, paid = null, prime = null, isPrime = false, view = 'list', filt = 'all', cur = '';
+let sb, me, tt, paid = null, prime = null, isPrime = false, view = 'list', filt = 'all', cur = '', isAdmin = false, cuts = [5000, 10000]; // cuts: sotishdagi «tushirish» tugmalari
 const list = () => Object.values(db.mitems).sort((a, b) => a.name.localeCompare(b.name));
 // Qidiruv: Q=K, Gʻ=G, H=X, Oʻ=U (yoki O), kirill=lotin (app.js dagidek)
 const FOLD = { а: 'a', б: 'b', в: 'v', г: 'g', ғ: 'g', д: 'd', е: 'e', ё: 'yo', ж: 'j', з: 'z', и: 'i', й: 'y', к: 'k', қ: 'k', л: 'l', м: 'm', н: 'n', о: 'o', п: 'p', р: 'r', с: 's', т: 't', у: 'u', ф: 'f', х: 'h', ҳ: 'h', ц: 's', ч: 'ch', ш: 'sh', щ: 'sh', ъ: '', ы: 'i', ь: '', э: 'e', ю: 'yu', я: 'ya' };
@@ -194,7 +199,7 @@ function render() {
     return;
   }
   const a = here.filter(x => (filt === 'all' || (filt === 'bor') === x.qty > 0) && found(x.name, q)).sort((x, y) => found(y.name, q) - found(x.name, q));
-  $('list').innerHTML = a.length ? a.map(x => `<button class="it" type="button" data-it="${esc(x.id)}"><span class="who"><b>${esc(x.name)}</b><span style="display:block"${x.price ? '' : ' class="np"'}>${x.price ? `${fmt(x.price)} soʻm${x.qty > 1 ? ` · jami ${fmt(x.qty * x.price)} soʻm` : ''}` : 'narxi yozilmagan'}</span>${c && !c.sub ? '' : `<span style="display:block">${leafOf(x).ic} ${leafOf(x).name}</span>`}${x.date ? `<span>Oʻzgardi: ${dstr(x.date)} ${esc(x.time || '')}</span>` : ''}</span>${x.qty > 0 ? `<span class="n">${fmt(x.qty)} <small>ta</small></span>` : '<span class="no">Yoʻq</span>'}</button>`).join('')
+  $('list').innerHTML = a.length ? a.map(x => `<button class="it" type="button" data-it="${esc(x.id)}"><span class="who"><b>${esc(u(x.name))}</b><span style="display:block"${x.price ? '' : ' class="np"'}>${x.price ? `${fmt(x.price)} soʻm${x.qty > 1 ? ` · jami ${fmt(x.qty * x.price)} soʻm` : ''}` : 'narxi yozilmagan'}</span>${c && !c.sub ? '' : `<span style="display:block">${leafOf(x).ic} ${leafOf(x).name}</span>`}${x.date ? `<span>Oʻzgardi: ${dstr(x.date)} ${esc(x.time || '')}</span>` : ''}</span>${x.qty > 0 ? `<span class="n">${fmt(x.qty)} <small>ta</small></span>` : '<span class="no">Yoʻq</span>'}</button>`).join('')
     : `<p class="empty">${!here.length ? 'Bu yerda hali tovar yoʻq. «+ Tovar» tugmasini bosib qoʻshing.' : q ? 'Topilmadi' : filt === 'yoq' ? 'Hammasi bor ✓' : 'Hozir hech narsa yoʻq'}</p>`;
 }
 const moneyFmt = e => { if (!e.target.matches('[data-n]')) return; const v = e.target.value.replace(/\D/g, '').slice(0, 11); e.target.value = v ? fmt(+v) : ''; };
@@ -204,7 +209,7 @@ const close = () => { $('ov').hidden = true; $('sh').innerHTML = ''; };
 function form(x) {
   const isNew = !x; x = x || { id: newId('m'), name: '', qty: 0, price: 0, cat: LEAF.some(c => c.id === cur) ? cur : '' };
   const opt = c => `<option value="${c.id}"${leafOf(x) === c ? ' selected' : ''}>${c.name}</option>`;
-  $('sh').innerHTML = `<h2>${isNew ? 'Yangi tovar' : esc(x.name)}</h2><form id="f" novalidate>
+  $('sh').innerHTML = `<h2>${isNew ? 'Yangi tovar' : esc(u(x.name))}</h2><form id="f" novalidate>
     ${!isNew && x.qty > 0 ? `<button type="button" class="acc" id="fSell" style="width:100%;min-height:56px;font-size:19px;margin-bottom:6px">💰 Sotish</button><p style="margin:0 0 14px;color:var(--mut);font-size:14px">Pastda tovarning oʻzini oʻzgartirasiz, bu savdoga yozilmaydi.</p>` : ''}
     <label class="f"><span>Nomi</span><input id="fN" value="${esc(x.name)}" placeholder="Tovar nomi" autocomplete="off" maxlength="80"></label>
     <label class="f"><span>Boʻlimi</span><select id="fK"><option value="">Tanlang…</option>${CATS.map(c => c.sub ? `<optgroup label="${c.name}">${c.sub.map(opt).join('')}</optgroup>` : opt(c)).join('')}</select></label>
@@ -228,15 +233,15 @@ function form(x) {
     if (list().some(y => y.id !== x.id && y.cat === cat && y.name.toLowerCase() === name.toLowerCase())) return $('fE').textContent = 'Bu tovar shu boʻlimda bor';
     $('fGo').disabled = true;
     const err = await save('mitems', x.id, { name, cat, qty, price, date: today(), time: nowTime() });
-    if (err) { if ($('fGo')) { $('fGo').disabled = false; $('fE').textContent = 'Saqlanmadi: ' + err + '. Internetni tekshiring.'; } else warn('Saqlanmadi: ' + err); return; }
+    if (err) { if ($('fGo')) { $('fGo').disabled = false; $('fE').textContent = 'Saqlanmadi: ' + u(err) + '. Internetni tekshiring.'; } else warn('Saqlanmadi: ' + u(err)); return; }
     if (isNew && cur !== cat) { cur = cat; filt = 'all'; $('q').value = ''; } // yangi tovar koʻrinib tursin
-    close(); render(); toast(isNew ? name + ' qoʻshildi' : 'Saqlandi');
+    close(); render(); toast(isNew ? u(name) + ' qoʻshildi' : 'Saqlandi');
   };
   if ($('fSell')) $('fSell').onclick = () => sellForm(x.id);
   if ($('fDel')) $('fDel').onclick = async () => {
-    if (!confirm(`«${x.name}» roʻyxatdan oʻchirilsinmi?`)) return;
+    if (!ask(`«${u(x.name)}» roʻyxatdan oʻchirilsinmi?`)) return;
     const err = await del('mitems', x.id);
-    if (err) { if ($('fE')) $('fE').textContent = 'Oʻchirilmadi: ' + err; return; }
+    if (err) { if ($('fE')) $('fE').textContent = 'Oʻchirilmadi: ' + u(err); return; }
     close(); render(); toast('Oʻchirildi');
   };
 }
@@ -244,12 +249,12 @@ function form(x) {
 /* ---------- sotish: asosiy narx oʻzgarmaydi, shu safargi narx alohida yoziladi ---------- */
 function sellForm(id) {
   const x = db.mitems[id]; if (!x) return;
-  const base = x.price || 0, cuts = [0, 5000, 10000].filter(c => base > c);
-  $('sh').innerHTML = `<h2>Sotish</h2><p style="margin:-2px 0 12px"><b>${esc(x.name)}</b><br><span style="color:var(--mut)">Doʻkonda ${fmt(x.qty)} ta · asosiy narxi ${base ? fmt(base) + ' soʻm' : 'yozilmagan'}</span></p><form id="f" novalidate>
+  const base = x.price || 0, offs = [0, ...cuts].filter(c => base > c);
+  $('sh').innerHTML = `<h2>Sotish</h2><p style="margin:-2px 0 12px"><b>${esc(u(x.name))}</b><br><span style="color:var(--mut)">Doʻkonda ${fmt(x.qty)} ta · asosiy narxi ${base ? fmt(base) + ' soʻm' : 'yozilmagan'}</span></p><form id="f" novalidate>
     <div class="f" style="margin-bottom:6px"><span>Nechta sotildi</span></div>
     <div class="stp"><button type="button" data-d="-1" aria-label="Bittaga kamaytirish">−</button><input id="sQ" data-n inputmode="numeric" autocomplete="off" placeholder="0" value="1" aria-label="Nechta sotildi"><button type="button" data-d="1" aria-label="Bittaga koʻpaytirish">+</button></div>
     <label class="f"><span>Nechadan sotdingiz (1 dona), soʻm</span><input id="sP" data-n inputmode="numeric" autocomplete="off" placeholder="0" value="${base ? fmt(base) : ''}"></label>
-    ${cuts.length ? `<div class="chs">${cuts.map(c => `<button type="button" data-p="${base - c}">${c ? '−' + fmt(c) : 'Asosiy narx'}</button>`).join('')}</div>` : ''}
+    ${offs.length ? `<div class="chs">${offs.map(c => `<button type="button" data-p="${base - c}">${c ? '−' + fmt(c) : 'Asosiy narx'}</button>`).join('')}</div>` : ''}
     <div class="note" id="sS"></div><div class="aerr" id="fE" role="alert"></div>
     <div class="g2"><button type="button" id="fC">Bekor</button><button type="submit" class="acc" id="fGo">Sotildi</button></div></form>`;
   $('toast').hidden = true; $('ov').hidden = false; $('sh').scrollTop = 0; $('fC').onclick = close;
@@ -275,8 +280,8 @@ function sellForm(id) {
     if (n > (now.qty || 0)) return bad(now.qty ? `Doʻkonda faqat ${fmt(now.qty)} ta bor` : 'Bu tovar tugagan');
     const sid = newId('s'), date = today(), time = nowTime();
     const err = await saveMany([['mitems', id, { ...bare(now), qty: now.qty - n, date, time }], ['msales', sid, { item: id, name: now.name, cat: now.cat || '', qty: n, base: now.price || 0, price, amount: n * price, date, time, ts: Date.now() }]]);
-    if (err) return bad('Saqlanmadi: ' + err + '. Internetni tekshiring.');
-    close(); render(); toast(`${now.name}: ${fmt(n)} ta sotildi, ${fmt(n * price)} soʻm`, () => cancelSale(sid));
+    if (err) return bad('Saqlanmadi: ' + u(err) + '. Internetni tekshiring.');
+    close(); render(); toast(`${u(now.name)}: ${fmt(n)} ta sotildi, ${fmt(n * price)} soʻm`, () => cancelSale(sid));
   };
 }
 async function cancelSale(sid) {
@@ -286,11 +291,12 @@ async function cancelSale(sid) {
     if (now) rows.push(['mitems', s.item, { ...bare(now), qty: (now.qty || 0) + s.qty, date: today(), time: nowTime() }]);
     err = await saveMany(rows);
   } catch (x) { err = x.message; }
-  render(); toast(err ? 'Bekor boʻlmadi: ' + err : `Sotuv bekor qilindi, ${fmt(s.qty)} ta doʻkonga qaytdi`); return !err;
+  render(); toast(err ? 'Bekor boʻlmadi: ' + u(err) : `Sotuv bekor qilindi, ${fmt(s.qty)} ta doʻkonga qaytdi`); return !err;
 }
 
 /* ---------- Prime: hisobot va rang ---------- */
-const plans = (arr, pre = '') => `<div class="plans">${(arr || []).map((p, i) => `<div class="plan${p.best ? ' best' : ''}">${p.best ? '<span class="tag">Eng foydali</span>' : ''}<b>${pre}${PLAN[i] || ''}</b><span class="pr">${esc(p.price)}</span></div>`).join('')}</div>`;
+const MON_N = [2, 6, 12], perMon = (p, i) => { const v = +String(p.price).replace(/[^\d.]/g, '') / MON_N[i]; return v ? `oyiga ${Number.isInteger(v) ? '' : '~'}$${Math.round(v)}` : ''; };
+const plans = (arr, pre = '') => `<div class="plans">${(arr || []).map((p, i) => `<div class="plan${p.best ? ' best' : ''}">${p.best ? '<span class="tag">Eng foydali</span>' : ''}<b>${pre}${PLAN[i] || ''}</b><span class="pr">${esc(p.price)}</span><span class="s">${perMon(p, i)}</span></div>`).join('')}</div>`;
 const callBtn = t => CFG.phone ? `<a class="paycall" href="tel:${esc(CFG.phone)}">📞 ${t}</a>` : '';
 function sheet(html, closeText) { $('sh').innerHTML = html + `<button type="button" id="fC" style="width:100%;margin-top:12px">${closeText || 'Yopish'}</button>`; $('toast').hidden = true; $('ov').hidden = false; $('sh').scrollTop = 0; $('fC').onclick = close; }
 function report() {
@@ -302,10 +308,10 @@ function report() {
     <p>Kunlik, haftalik va oylik hisobot: qancha sotildi, nima koʻp va nima kam sotilyapti, qancha tushib berildi va grafiklar. Ilovaga oʻzingiz yoqtirgan rangni tanlash.</p>${plans(CFG.primePlans, 'Prime ')}${callBtn('Prime ulash uchun qoʻngʻiroq')}`);
 }
 function drawRep() {
-  const nameOf = s => db.mitems[s.item]?.name || s.name;
+  const nameOf = s => u(db.mitems[s.item]?.name || s.name);
   window.PrimeReports.render($('prRep'), {
-    events: sales().map(s => ({ date: s.date, time: s.time, item: nameOf(s), qty: s.qty, amount: s.amount, deal: s.id })), catalog: list().map(x => x.name), today: today(), lang: 'lat',
-    extra: ev => {
+    events: sales().map(s => ({ date: s.date, time: s.time, item: nameOf(s), qty: s.qty, amount: s.amount, deal: s.id })), catalog: list().map(x => u(x.name)), today: today(), lang: Yozuv.on ? 'cyr' : 'lat',
+    extra: ev => { // matni yozuv.js oʻgiradi
       const a = ev.map(e => db.msales[e.deal]).filter(Boolean).sort((x, y) => (y.date + y.time).localeCompare(x.date + x.time) || y.ts - x.ts), cut = a.reduce((t, s) => t + cutOf(s), 0);
       const g = LEAF.concat(NOCAT).map(c => { const z = a.filter(s => leafOf(s) === c); return { c, n: z.reduce((t, s) => t + s.qty, 0), m: z.reduce((t, s) => t + s.amount, 0) }; }).filter(z => z.n).sort((x, y) => y.m - x.m);
       return `<h4>🏷️ Asosiy narxdan tushib berildi</h4><div class="note"><b style="font-size:20px">${fmt(cut)} soʻm</b></div>
@@ -330,19 +336,66 @@ function renderSet() {
   $('vSet').innerHTML = `<button class="back" type="button" data-back>‹ Orqaga</button><h2>Sozlamalar</h2>
     <h3>Doʻkon nomi</h3>
     <form class="row2" id="fShop"><input id="sShop" aria-label="Doʻkon nomi" maxlength="60" value="${esc($('shopTitle').textContent)}"><button type="submit" class="acc">Saqlash</button></form>
+    ${DEMO ? '' : `<p class="s" style="margin-top:12px">Login: <b>${esc(login)}</b></p>${paid ? `<p class="s">Obuna: <b>${dstr(paid)}</b> gacha (${left} kun qoldi)</p>` : ''}`}<p class="s">⭐ Prime: <b>${isPrime ? (prime ? dstr(prime) + ' gacha ' : '') + 'yoqilgan' : 'yoqilmagan'}</b></p>
+    ${isAdmin ? '<a class="paycall" style="background:var(--ink);color:var(--bg)" href="../../admin.html">Admin paneli: mijozlar va muddatlar</a>' : ''}
+
+    <h3>Oddiy tarif</h3>${plans(CFG.plans)}
+    <h3>⭐ Prime tarif</h3><p class="s" style="margin-bottom:12px">Kunlik, haftalik va oylik hisobotlar, grafiklar, tushib berilgan pul hisobi va ilovaga rang tanlash.</p>${plans(CFG.primePlans, 'Prime ')}
+    ${callBtn('Toʻlov va yordam uchun qoʻngʻiroq')}
+
     <h3>⭐ Rang${isPrime ? '' : ' · Prime’da'}</h3>
     <div class="cols${isPrime ? '' : ' lock'}">${COLORS.map(([id, n, hex]) => `<button type="button" data-col="${id}" class="${isPrime && (document.documentElement.dataset.col || '') === id ? 'on' : ''}"><i style="background:${hex}"></i>${n}</button>`).join('')}</div>
-    ${DEMO ? '' : `<h3>Hisob</h3><p class="s">Login: <b>${esc(login)}</b></p>${paid ? `<p class="s">Muddat: <b>${dstr(paid)}</b> gacha (${left} kun qoldi)</p>` : ''}<p class="s">⭐ Prime: <b>${isPrime ? dstr(prime) + '</b> gacha' : 'yoʻq</b>'}</p>
-    ${CFG.phone ? `<a class="paycall" href="tel:${esc(CFG.phone)}">📞 Toʻlov va yordam uchun qoʻngʻiroq</a>` : ''}
-    <h3>Xavfsizlik</h3><button type="button" id="pw" style="width:100%">Parolni oʻzgartirish</button>`}
-    <button type="button" id="out" style="width:100%;margin-top:10px;color:var(--acc)">Chiqish</button>`;
+
+    <h3>Yozuv</h3>
+    <div class="scr"><button type="button" data-scr="cyr" class="${Yozuv.on ? 'on' : ''}">Кирилл</button><button type="button" data-scr="lat" class="${Yozuv.on ? '' : 'on'}">${u('Lotin')}</button></div>
+
+    <h3>Sotishda narx tushirish tugmalari</h3><p class="s">Tovar sotayotganda shu tugmalar chiqadi, soʻm. Kerak boʻlmasa, boʻsh qoldiring.</p>
+    <form class="row2" id="fCut"><input id="c1" data-n inputmode="numeric" placeholder="0" aria-label="Birinchi tugma, soʻm" value="${cuts[0] ? fmt(cuts[0]) : ''}"><input id="c2" data-n inputmode="numeric" placeholder="0" aria-label="Ikkinchi tugma, soʻm" value="${cuts[1] ? fmt(cuts[1]) : ''}"><button type="submit" class="acc">Saqlash</button></form>
+
+    <h3>Zaxira nusxa</h3><p class="s">Hamma tovar va sotuvlarni fayl qilib saqlab qoʻying. Kerak boʻlsa, shu fayldan qayta tiklaysiz.</p>
+    <div class="g2"><button type="button" id="expB">Yuklab olish</button><button type="button" id="impB">Fayldan tiklash</button></div><input type="file" id="impF" accept=".json,application/json" hidden>
+
+    <h3>Xavfsizlik</h3>
+    ${DEMO ? '' : '<button type="button" id="pw" style="width:100%;margin-bottom:10px">Parolni oʻzgartirish</button>'}<button type="button" id="out" style="width:100%;color:var(--acc)">Chiqish</button>`;
+}
+// Sozlama hisobga yoziladi (hamma telefonda bir xil). Xato boʻlsa matnini qaytaradi
+async function setMeta(o) {
+  if (DEMO) return;
+  try { const r = await sb.auth.updateUser({ data: o }); if (r.error) return r.error.message; me = r.data.user; } catch (x) { return x.message; }
+}
+async function setScript(v) {
+  if ((v === 'cyr') === Yozuv.on) return;
+  const err = await setMeta({ script: v }); if (err) return toast('Saqlanmadi: ' + u(err));
+  try { localStorage.setItem(SKEY, v); } catch (e) {} location.reload();
+}
+async function saveCuts(e) {
+  e.preventDefault();
+  const v = [...new Set([num($('c1').value), num($('c2').value)])].filter(Boolean).sort((a, b) => a - b), err = await setMeta({ cuts: v });
+  if (err) return toast('Saqlanmadi: ' + u(err));
+  if (DEMO) localStorage.setItem(DKEY + '-cuts', JSON.stringify(v));
+  cuts = v; toast('Saqlandi');
+}
+function exportData() {
+  const records = Object.entries(db).flatMap(([kind, m]) => Object.values(m).map(x => ({ kind, id: x.id, data: bare(x) })));
+  if (!records.length) return toast('Hali saqlaydigan narsa yoʻq');
+  const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([JSON.stringify({ app: 'medgo', version: 1, exported: new Date().toISOString(), records }, null, 1)], { type: 'application/json' }));
+  a.download = `medgo-${today()}.json`; document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 4000); toast('Fayl yuklab olindi');
+}
+async function importData(file) {
+  let j; try { j = JSON.parse(await file.text()); } catch (e) { return toast('Faylni oʻqib boʻlmadi'); }
+  const recs = (Array.isArray(j?.records) ? j.records : []).filter(r => r && Object.hasOwn(db, r.kind) && typeof r.id === 'string' && r.id && r.data && typeof r.data === 'object' && typeof r.data.name === 'string');
+  if (!recs.length) return toast('Bu faylda MEDGO maʼlumoti topilmadi');
+  if (!ask(`Faylda ${recs.filter(r => r.kind === 'mitems').length} ta tovar va ${recs.filter(r => r.kind === 'msales').length} ta sotuv bor. Bir xillari fayldagi holatiga qaytadi, qolganlari qoʻshiladi. Davom etaylikmi?`)) return;
+  toast('Tiklanmoqda…');
+  for (let i = 0; i < recs.length; i += 400) { const err = await saveMany(recs.slice(i, i + 400).map(r => [r.kind, r.id, r.data])); if (err) { render(); return toast('Tiklanmadi: ' + u(err)); } }
+  render(); toast(`${recs.length} ta yozuv tiklandi`);
 }
 async function setColor(color) {
   if (!isPrime) return report();
   if (DEMO) localStorage.setItem(DKEY + '-col', color);
   else {
     let error; try { const r = await sb.auth.updateUser({ data: { color } }); error = r.error; if (!error) me = r.data.user; } catch (x) { error = x; }
-    if (error) return toast('Saqlanmadi: ' + error.message);
+    if (error) return toast('Saqlanmadi: ' + u(error.message));
   }
   applyColor(); $('vSet').querySelectorAll('[data-col]').forEach(b => b.classList.toggle('on', b.dataset.col === color)); toast('Rang saqlandi');
 }
@@ -353,9 +406,9 @@ async function saveShop(e) {
   else {
     b.disabled = true; let error;
     try { const r = await sb.auth.updateUser({ data: { shop } }); error = r.error; if (!error) me = r.data.user; } catch (x) { error = x; }
-    b.disabled = false; if (error) return toast('Saqlanmadi: ' + error.message);
+    b.disabled = false; if (error) return toast('Saqlanmadi: ' + u(error.message));
   }
-  $('shopTitle').textContent = shop; toast('Saqlandi');
+  $('shopTitle').textContent = u(shop); toast('Saqlandi');
 }
 function pwForm() {
   $('sh').innerHTML = `<h2>Yangi parol</h2><form id="f" novalidate>
@@ -370,12 +423,12 @@ function pwForm() {
     if (a !== $('p2').value) return $('fE').textContent = 'Ikkala parol bir xil emas';
     $('fGo').disabled = true; let error;
     try { error = (await sb.auth.updateUser({ password: a })).error; } catch (x) { error = x; }
-    if (error) { if ($('fGo')) { $('fGo').disabled = false; $('fE').textContent = /different|same/i.test(error.message) ? 'Bu eski parol. Boshqasini yozing' : 'Oʻzgarmadi: ' + error.message; } return; }
+    if (error) { if ($('fGo')) { $('fGo').disabled = false; $('fE').textContent = /different|same/i.test(error.message) ? 'Bu eski parol. Boshqasini yozing' : 'Oʻzgarmadi: ' + u(error.message); } return; }
     close(); toast('Parol oʻzgardi');
   };
 }
 async function logout() {
-  if (!confirm('Chiqasizmi? Yozuvlar oʻchmaydi.')) return;
+  if (!ask('Chiqasizmi? Yozuvlar oʻchmaydi.')) return;
   if (!DEMO) await sb.auth.signOut({ scope: 'local' });
   location.replace('../../');
 }
@@ -394,13 +447,18 @@ $('gear').onclick = () => go('set');
 $('rep').onclick = report;
 $('sh').addEventListener('click', async e => {
   const b = e.target.closest('[data-sdel]'); if (!b) return;
-  const s = db.msales[b.dataset.sdel]; if (!s || !confirm(`${s.name}, ${fmt(s.qty)} ta, ${fmt(s.amount)} soʻm. Shu sotuv bekor qilinsinmi? Tovar doʻkonga qaytadi.`)) return;
+  const s = db.msales[b.dataset.sdel]; if (!s || !ask(`${u(s.name)}, ${fmt(s.qty)} ta, ${fmt(s.amount)} soʻm. Shu sotuv bekor qilinsinmi? Tovar doʻkonga qaytadi.`)) return;
   b.disabled = true; await cancelSale(s.id); if ($('prRep')) drawRep();
 });
-$('vSet').addEventListener('submit', e => { if (e.target.id === 'fShop') saveShop(e); });
+$('vSet').addEventListener('submit', e => { if (e.target.id === 'fShop') saveShop(e); if (e.target.id === 'fCut') saveCuts(e); });
+$('vSet').addEventListener('input', moneyFmt);
+$('vSet').addEventListener('change', e => { if (e.target.id === 'impF' && e.target.files[0]) { importData(e.target.files[0]); e.target.value = ''; } });
 $('vSet').addEventListener('click', e => {
   if (e.target.closest('[data-back]')) return go('list');
-  const c = e.target.closest('[data-col]'); if (c) return setColor(c.dataset.col);
+  const c = e.target.closest('button[data-col]'); if (c) return setColor(c.dataset.col);
+  const sc = e.target.closest('[data-scr]'); if (sc) return setScript(sc.dataset.scr);
+  if (e.target.closest('#expB')) return exportData();
+  if (e.target.closest('#impB')) return $('impF').click();
   if (e.target.closest('#pw')) return pwForm();
   if (e.target.closest('#out')) logout();
 });
@@ -411,15 +469,19 @@ async function start(user) {
   if (me && me.id === user.id) return;
   me = user;
   const { data: sub, error } = await sb.from('subscriptions').select('*').eq('merchant_id', me.id).maybeSingle();
-  if (error) { me = null; $('authMsg').textContent = 'Ulanib boʻlmadi: ' + error.message; return; }
+  if (error) { me = null; $('authMsg').textContent = 'Ulanib boʻlmadi: ' + u(error.message); return; }
   if (!sub || !sub.paid_until || sub.paid_until < today() || ![APP, 'oylik'].includes(sub.app)) return location.replace('../../');
   paid = sub.paid_until; prime = sub.prime_until || null; isPrime = !!prime && prime >= today(); applyColor();
-  $('shopTitle').textContent = me.user_metadata?.shop || sub.shop || 'MEDGO';
+  const sc = me.user_metadata?.script;
+  if (sc && (sc === 'cyr') !== Yozuv.on) { try { localStorage.setItem(SKEY, sc); if (ls(SKEY) === sc) return location.reload(); } catch (e) {} }
+  $('shopTitle').textContent = u(me.user_metadata?.shop || sub.shop || 'MEDGO');
+  if (Array.isArray(me.user_metadata?.cuts)) cuts = me.user_metadata.cuts;
+  sb.rpc('daftar_is_admin').then(({ data }) => { isAdmin = data === true; if (view === 'set') render(); }, () => {});
   try { await load(); } catch (e) { me = null; $('authMsg').textContent = 'Maʼlumot yuklanmadi: ' + e.message; return; }
   $('auth').hidden = true; $('app').hidden = false; render(); remind();
 }
 if (DEMO) {
-  $('shopTitle').textContent = localStorage.getItem(DKEY + '-shop') || 'MEDGO'; isPrime = true; applyColor(); load(); $('auth').hidden = true; $('app').hidden = false; render();
+  $('shopTitle').textContent = u(ls(DKEY + '-shop') || 'MEDGO'); try { cuts = JSON.parse(ls(DKEY + '-cuts')) || cuts; } catch (e) {} isPrime = true; applyColor(); load(); $('auth').hidden = true; $('app').hidden = false; render();
   warn('Sinov rejimi: yozganlaringiz faqat shu telefonda saqlanadi.');
 } else if (!window.supabase || !CFG.url) { $('authMsg').textContent = 'Sozlamalar topilmadi'; }
 else {
