@@ -22,7 +22,6 @@ window.DAFTAR_CONFIG = {
   primePlans: [{ name: 'Prime 2 ойлик', price: '$100' }, { name: 'Prime 6 ойлик', price: '$250' }, { name: 'Prime 1 йиллик', price: '$420', best: true }],
   apps: [
     { id: 'qarz', name: 'Qarz daftari (kalpachok)' },
-    { id: 'xalat', name: 'Xalat doʻkoni (tovarlar va razmerlar)' },
     { id: 'medgo', name: 'MEDGO hisobot (magazin)' }
   ],
   // Мослаб ясаш (бир марталик). Бўш қолдирсангиз кўринмайди.
