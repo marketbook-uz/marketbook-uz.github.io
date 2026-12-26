@@ -78,6 +78,7 @@ async function checkSub() {
   paidUntil = data?.paid_until || null;
   // app: бўш (null) = илова ҳали тайёр эмас; 'qarz' = шу дафтар; бошқа ном = apps/<ном>/ иловаси
   myApp = data && 'app' in data ? data.app : 'qarz';
+  if (myApp === 'oylik') myApp = 'medgo'; // MEDGO ойлик → MEDGO ҳисобот
   primeUntil = data?.prime_until || null;
   isPrime = !!primeUntil && primeUntil >= today();
   applyColor();
