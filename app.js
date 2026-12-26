@@ -55,6 +55,11 @@ const nowLocal = () => today() + 'T' + nowTime();
 const tm = t => t.time || (t.ts ? (d => pad(d.getHours()) + ':' + pad(d.getMinutes()))(new Date(t.ts)) : '');
 const dt = t => dstr(t.date) + (tm(t) ? ' ' + tm(t) : '');
 const key = t => (t.date || '') + ' ' + tm(t) + ' ' + (t.ts || 0);
+// Қидирув: Қ=К, Ғ=Г, Ҳ=Х, Ў=У (ёки О), кирилл=лотин. «кора» деб ёзса ҳам «Қора» (ва «Qora») топилади
+const FOLD = { а: 'a', б: 'b', в: 'v', г: 'g', ғ: 'g', д: 'd', е: 'e', ё: 'yo', ж: 'j', з: 'z', и: 'i', й: 'y', к: 'k', қ: 'k', л: 'l', м: 'm', н: 'n', о: 'o', п: 'p', р: 'r', с: 's', т: 't', у: 'u', ф: 'f', х: 'h', ҳ: 'h', ц: 's', ч: 'ch', ш: 'sh', щ: 'sh', ъ: '', ы: 'i', ь: '', э: 'e', ю: 'yu', я: 'ya' };
+const fold = (s, o) => String(s ?? '').normalize('NFC').toLowerCase().replace(/ў|o[ʻʼ'‘’`]/g, o).replace(/[ʻʼ'‘’`]/g, '').replace(/[а-яёғқҳ]/g, c => FOLD[c] ?? c).replace(/q/g, 'k').replace(/x/g, 'h').replace(/ts/g, 's').replace(/ye/g, 'e').replace(/\s+/g, ' ').trim();
+// 2 = сўз бошидан мос (тепада чиқади), 1 = ўртасида, 0 = йўқ
+const found = (text, q) => Math.max(...(/[а-яёғқҳў]/i.test(q) ? ['u'] : ['o', 'u']).map(o => { const t = ' ' + fold(text, o), w = fold(q, o); return !w || t.includes(' ' + w) ? 2 : t.includes(w) ? 1 : 0; }));
 const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
 const telOf = ph => String(ph || '').replace(/[^\d+]/g, '');
 const PHONE_SVG = '<svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M6.6 10.8a15.1 15.1 0 0 0 6.6 6.6l2.2-2.2a1 1 0 0 1 1-.25 11.4 11.4 0 0 0 3.6.57 1 1 0 0 1 1 1V20a1 1 0 0 1-1 1A17 17 0 0 1 3 4a1 1 0 0 1 1-1h3.5a1 1 0 0 1 1 1c0 1.25.2 2.45.57 3.57a1 1 0 0 1-.25 1z"/></svg>';
@@ -152,8 +157,8 @@ function render() {
   document.querySelectorAll('#tabs button').forEach(b => b.classList.toggle('on', b.dataset.v === (view === 'client' ? 'clients' : view)));
 
   if (view === 'clients') {
-    const q = $('q').value.trim().toLowerCase();
-    const list = ids.filter(id => (clients[id].name + ' ' + (clients[id].phone || '')).toLowerCase().includes(q))
+    const q = $('q').value.trim();
+    const list = ids.filter(id => found(clients[id].name + ' ' + (clients[id].phone || ''), q))
       .sort((a, b) => bal(b) - bal(a) || clients[a].name.localeCompare(clients[b].name));
     put('list', list.length ? list.map(id => {
       const c = clients[id], b = bal(id), la = lastAct(id);
@@ -188,8 +193,8 @@ function render() {
     const noP = items.filter(x => x.qty > 0 && !x.price).length;
     if (!$('shopTop')) put('v-shop', `<div id="shopTop"></div><div class="bar"><input id="sq2" type="search" placeholder="Маҳсулот қидириш" aria-label="Маҳсулот қидириш"><button id="addS" class="pri">+ Маҳсулот</button></div><button id="allP" type="button" style="width:100%;margin-top:10px">Танлаб нарх қўйиш</button><ul id="slist"></ul>`);
     $('allP').hidden = items.length < 2;
-    const sq = $('sq2').value.trim().toLowerCase();
-    const list = items.filter(x => (x.name || '').toLowerCase().includes(sq)).sort((a, b) => (a.name || '').localeCompare(b.name || ''));
+    const sq = $('sq2').value.trim();
+    const list = items.filter(x => found(x.name, sq)).sort((a, b) => found(b.name, sq) - found(a.name, sq) || (a.name || '').localeCompare(b.name || ''));
     put('shopTop', `<div class="ss"><div style="grid-column:1/-1"><span>Дўкондаги ҳамма маҳсулот пули</span><b style="font-size:38px">${fmt(val)} <small style="font-size:16px">сўм</small></b>${noP ? `<span style="color:var(--acc)">${noP} та маҳсулотнинг нархи ёзилмаган</span>` : ''}</div><div><span>Дўконда жами</span><b>${fmt(pcs)} та</b></div><div><span>Маҳсулот турлари</span><b>${items.length}</b></div></div>`);
     put('slist', list.length ? list.map(x => `<li class="row" data-sp="${esc(x.id)}"><div class="who"><b>${esc(x.name)}</b><span class="s">${x.price ? fmt(x.price) + ' сўм' + (x.qty ? ' · жами ' + fmt(x.qty * x.price) + ' сўм' : '') : '<span style="color:var(--acc)">нархи ёзилмаган</span>'}</span><span class="s" style="display:block">${x.date ? 'ўзгарди: ' + dstr(x.date) + ' ' + esc(x.time || '') : ''}</span></div>
         ${x.qty > 0 ? `<div class="qty">${fmt(x.qty)}<small>та</small></div>` : '<div class="qty zero">Тугаган</div>'}</li>`).join('')
@@ -659,7 +664,7 @@ function giveForm(id, n) {
     put('gs', `Жами: ${fmt(n)} × ${fmt(price)} = <b>${fmt(a)} сўм</b>${pick ? `<br>${esc(pick === '_new' ? fresh : clients[pick]?.name)} қарзи: ${fmt(b)} → <b>${fmt(b + a)} сўм</b>` : ''}${dup ? `<br><b style="color:var(--acc)">⚠️ Бугун соат ${tm(dup)} да шу мижозга ${fmt(n)} та ёзилган. Икки марта ёзилмасин.</b>` : ''}`);
   };
   const list = () => {
-    const q = $('gq').value.trim(), ql = q.toLowerCase(), m = ids.filter(c => clients[c] && (clients[c].name + ' ' + (clients[c].phone || '')).toLowerCase().includes(ql));
+    const q = $('gq').value.trim(), ql = q.toLowerCase(), m = ids.filter(c => clients[c] && found(clients[c].name + ' ' + (clients[c].phone || ''), q));
     if (pick === '_new' ? fresh !== q : pick && !m.includes(pick)) pick = '';
     const add = q && !ids.some(c => (clients[c]?.name || '').toLowerCase() === ql);
     put('gl', m.map(c => { const b = bal(c); return `<label><input type="radio" data-nf name="gc" value="${esc(c)}"${pick === c ? ' checked' : ''}><b>${esc(clients[c].name)}</b><span>${b > 0 ? 'қарзи ' + fmt(b) : 'қарзи йўқ'}</span></label>`; }).join('')
