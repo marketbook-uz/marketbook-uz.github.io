@@ -464,13 +464,26 @@ $('vSet').addEventListener('click', e => {
 });
 
 /* ---------- kirish ---------- */
+// MEDGO logini boʻlmasa: indamay MarketBook'ga oʻtkazmaymiz, nima qilishni koʻrsatamiz
+function gate(user) {
+  $('app').hidden = true; $('auth').hidden = false;
+  $('auth').innerHTML = `<div class="abox"><h1>MEDGO hisobot</h1><p class="lead">${user ? `Bu telefonda hozir boshqa hisob ochiq${user.user_metadata?.shop ? `: <b>${esc(u(user.user_metadata.shop))}</b>` : ''}. MEDGO oʻzining logini bilan ochiladi.` : 'MEDGO oʻzining logini va paroli bilan ochiladi.'}</p>
+    <button type="button" class="acc" id="gIn" style="width:100%;min-height:54px">MEDGO logini bilan kirish</button>
+    <a class="paycall" style="background:var(--card);color:var(--ink);border:1px solid var(--line)" href="?demo=1">Loginsiz sinab koʻrish</a>
+    ${user ? '<a class="paycall" style="background:none;color:var(--mut)" href="../../">MarketBook’ga qaytish</a>' : ''}</div>`;
+  $('gIn').onclick = async () => {
+    if (user) { if (!ask('Hozirgi hisobdan chiqib, MEDGO logini bilan kirasizmi? Yozuvlar oʻchmaydi.')) return; $('gIn').disabled = true; try { await sb.auth.signOut({ scope: 'local' }); } catch (e) {} }
+    location.href = '../../';
+  };
+}
 async function start(user) {
-  if (!user) return location.replace('../../');
+  if (!user) { if (!me) gate(null); else location.replace('../../'); return; }
   if (me && me.id === user.id) return;
   me = user;
   const { data: sub, error } = await sb.from('subscriptions').select('*').eq('merchant_id', me.id).maybeSingle();
   if (error) { me = null; $('authMsg').textContent = 'Ulanib boʻlmadi: ' + u(error.message); return; }
-  if (!sub || !sub.paid_until || sub.paid_until < today() || ![APP, 'oylik'].includes(sub.app)) return location.replace('../../');
+  if (!sub || ![APP, 'oylik'].includes(sub.app)) { me = null; return gate(user); }
+  if (!sub.paid_until || sub.paid_until < today()) return location.replace('../../'); // muddati tugagan: toʻlov sahifasi
   paid = sub.paid_until; prime = sub.prime_until || null; isPrime = !!prime && prime >= today(); applyColor();
   const sc = me.user_metadata?.script;
   if (sc && (sc === 'cyr') !== Yozuv.on) { try { localStorage.setItem(SKEY, sc); if (ls(SKEY) === sc) return location.reload(); } catch (e) {} }
