@@ -1,7 +1,8 @@
 /* MarketBook Prime: umumiy hisobot moduli (poydevor).
    Har bir ilova o'z ma'lumotini shu ko'rinishdagi "sotuv"larga aylantirib beradi:
      { date: 'YYYY-MM-DD', time: 'HH:MM', item: 'Nomi', qty: 3, amount: 15000, who: 'Xaridor' }
-   Modul kunlik / haftalik / oylik hisobot, grafik va eng ko'p / eng kam ro'yxatlarini chizadi. */
+   Modul kunlik / haftalik / oylik hisobot, grafik va eng ko'p / eng kam ro'yxatlarini chizadi.
+   opts.extra(events): tanlangan davr sotuvlaridan ilovaning o'z qo'shimcha HTML qismi. */
 (function () {
   const L = {
     lat: {
@@ -132,7 +133,7 @@
         <section><h4>🐢 ${t.lowItems}</h4>${hlist(low, x => x.qty, qtyLabel, 'pr-soft')}${notSold.length ? `<p class="pr-muted" style="margin-top:8px">${t.notSold}: ${notSold.slice(0, 8).map(esc).join(', ')}${notSold.length > 8 ? '…' : ''}</p>` : ''}</section>
         ${who.length ? `<section><h4>👤 ${t.topWho}</h4>${hlist(whoTop, x => x.amount, x => fmt(x.amount) + ' ' + t.sum)}</section>
         <section><h4>👤 ${t.lowWho}</h4>${hlist(whoLow, x => x.amount, x => fmt(x.amount) + ' ' + t.sum, 'pr-soft')}</section>` : ''}
-      </div>` : `<p class="pr-empty">${t.empty}</p>`}
+      </div>${opts.extra ? opts.extra(cur) : ''}` : `<p class="pr-empty">${t.empty}</p>`}
     </div>`;
 
     el.onclick = e => {

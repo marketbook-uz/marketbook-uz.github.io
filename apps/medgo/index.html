@@ -17,7 +17,10 @@
   .top{justify-content:space-between;align-items:center}
   .out{display:inline-flex;align-items:center;gap:6px;flex:none;background:color-mix(in srgb,var(--hdrInk) 18%,transparent);border:0;color:var(--hdrInk);min-height:44px;padding:0 14px;border-radius:10px;font-size:14px}
   .hero h2{font-size:20px;margin:0 0 8px}
-  #meta{margin:2px 0 12px}
+  #meta{margin:2px 0 10px}
+  .rrow{display:flex;align-items:center;gap:12px;margin-bottom:12px}.rrow .eod{margin:0;flex:none}.rrow span{font-size:15px;line-height:1.3}
+  .chs{display:flex;gap:8px;flex-wrap:wrap;margin:-4px 0 12px}.chs button{min-height:44px;padding:4px 14px;font-weight:600}.chs button.on{border-color:var(--acc);color:var(--acc)}
+  .sale{display:flex;align-items:center;gap:10px;padding:10px 2px;border-bottom:1px solid var(--line)}.sale .who{flex:1;min-width:0}.sale .who b{display:block;font-size:16px;overflow-wrap:anywhere}.sale .who span{display:block;font-size:13px;color:var(--mut)}.sale .m{font-weight:600;white-space:nowrap}.sale button{flex:none;width:44px;min-height:44px;padding:0;border:0;background:none;color:var(--mut);font-size:18px}
   .tot{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
   .tot button{background:color-mix(in srgb,var(--hdrInk) 14%,transparent);color:var(--hdrInk);border:2px solid transparent;border-radius:12px;padding:8px 12px;min-width:0;min-height:72px;text-align:left;font-weight:500}
   .tot button.on{background:var(--hdrInk);color:var(--hdr,#8e1b3a)}
@@ -50,7 +53,7 @@
 <div id="app" hidden>
 <header>
   <div class="wrap top"><h1 id="shopTitle">MEDGO</h1><button class="out" id="gear" type="button"><svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M19.4 13a7.6 7.6 0 0 0 0-2l2.1-1.6-2-3.5-2.5 1a7.3 7.3 0 0 0-1.7-1L15 3.3h-4l-.4 2.6a7.3 7.3 0 0 0-1.7 1l-2.5-1-2 3.5L6.6 11a7.6 7.6 0 0 0 0 2l-2.1 1.6 2 3.5 2.5-1a7.3 7.3 0 0 0 1.7 1l.4 2.6h4l.4-2.6a7.3 7.3 0 0 0 1.7-1l2.5 1 2-3.5zM12 15.5A3.5 3.5 0 1 1 12 8.5a3.5 3.5 0 0 1 0 7z"/></svg> Sozlamalar</button></div>
-  <div class="wrap hero"><h2>MEDGO hisobot</h2><div class="lbl">Doʻkondagi hamma tovar puli</div><div class="big" id="total">0<small>soʻm</small></div><div id="meta"></div><div class="tot" id="tot"></div></div>
+  <div class="wrap hero"><h2>MEDGO hisobot</h2><div class="lbl">Doʻkondagi hamma tovar puli</div><div class="big" id="total">0<small>soʻm</small></div><div id="meta"></div><div class="rrow"><button type="button" class="eod" id="rep">📊 Hisobot</button><span id="day"></span></div><div class="tot" id="tot"></div></div>
 </header>
 <main class="wrap">
   <div id="warn" class="note" role="alert" hidden></div>
@@ -60,10 +63,11 @@
 </div>
 
 <div id="ov" class="ov" hidden><div class="sheet" id="sh" role="dialog" aria-modal="true"></div></div>
-<div id="toast" class="toast" role="status" hidden></div>
+<div id="toast" class="toast" role="status" style="width:max-content;max-width:92vw" hidden></div>
 
 <script src="../../config.js"></script>
 <script src="../../vendor/supabase-2.120.0.js"></script>
+<script src="../../prime/reports.js?v=15"></script>
 <script>
 {
 // MEDGO magazini hisoboti. Bosh sahifa: doʻkonda nima bor, nima yoʻq.
@@ -91,14 +95,20 @@ const parentOf = id => CATS.find(c => (c.sub || []).some(z => z.id === id));
 const catOf = id => id === '_' ? NOCAT : CATS.find(c => c.id === id) || LEAF.find(c => c.id === id);
 const inCat = (x, id) => { const c = catOf(id); return !c || (c.sub ? c.sub.some(z => z.id === leafOf(x).id) : leafOf(x).id === c.id); };
 // mitems: { name, cat, qty, price (1 dona, soʻm), date, time } — qty 0 boʻlsa «Yoʻq»
-let db = { mitems: {} };
+// msales: { item (tovar id), name, cat, qty, base (asosiy narx), price (sotilgan narx), amount, date, time, ts, void (bekor qilingan) }
+let db = { mitems: {}, msales: {} };
 let sb, me, tt, paid = null, prime = null, isPrime = false, view = 'list', filt = 'all', cur = '';
 const list = () => Object.values(db.mitems).sort((a, b) => a.name.localeCompare(b.name));
 // Qidiruv: Q=K, Gʻ=G, H=X, Oʻ=U (yoki O), kirill=lotin (app.js dagidek)
 const FOLD = { а: 'a', б: 'b', в: 'v', г: 'g', ғ: 'g', д: 'd', е: 'e', ё: 'yo', ж: 'j', з: 'z', и: 'i', й: 'y', к: 'k', қ: 'k', л: 'l', м: 'm', н: 'n', о: 'o', п: 'p', р: 'r', с: 's', т: 't', у: 'u', ф: 'f', х: 'h', ҳ: 'h', ц: 's', ч: 'ch', ш: 'sh', щ: 'sh', ъ: '', ы: 'i', ь: '', э: 'e', ю: 'yu', я: 'ya' };
 const fold = (s, o) => String(s ?? '').normalize('NFC').toLowerCase().replace(/ў|o[ʻʼ'‘’`]/g, o).replace(/[ʻʼ'‘’`]/g, '').replace(/[а-яёғқҳ]/g, c => FOLD[c] ?? c).replace(/q/g, 'k').replace(/x/g, 'h').replace(/ts/g, 's').replace(/ye/g, 'e').replace(/\s+/g, ' ').trim();
 const found = (text, q) => Math.max(...(/[а-яёғқҳў]/i.test(q) ? ['u'] : ['o', 'u']).map(o => { const t = ' ' + fold(text, o), w = fold(q, o); return !w || t.includes(' ' + w) ? 2 : t.includes(w) ? 1 : 0; }));
-function toast(m) { $('toast').textContent = m; $('toast').hidden = false; clearTimeout(tt); tt = setTimeout(() => $('toast').hidden = true, 2500); }
+function toast(m, undo) {
+  $('toast').textContent = m; $('toast').hidden = false; clearTimeout(tt); tt = setTimeout(() => $('toast').hidden = true, undo ? 6000 : 2500);
+  if (undo) { const b = document.createElement('button'); b.type = 'button'; b.textContent = 'Qaytarish'; b.onclick = () => { $('toast').hidden = true; undo(); }; $('toast').append(b); }
+}
+const sales = () => Object.values(db.msales).filter(s => !s.void);
+const cutOf = s => Math.max(0, (s.base || 0) - s.price) * s.qty; // asosiy narxdan tushib berilgan pul
 function warn(m) { $('warn').hidden = !m; $('warn').textContent = m || ''; }
 
 /* ---------- saqlash: xato boʻlsa xato matnini qaytaradi ---------- */
@@ -112,6 +122,24 @@ async function save(kind, id, data) {
   }
   db[kind][id] = { ...data, id }; if (DEMO) demoStore();
 }
+// Bir nechta yozuv bitta soʻrovda: yo hammasi saqlanadi, yo hech biri
+async function saveMany(rows) {
+  if (!DEMO) {
+    const updated_at = new Date().toISOString();
+    try { const { error } = await sb.from('records').upsert(rows.map(([kind, id, data]) => ({ merchant_id: me.id, kind, id, data, updated_at })), { onConflict: 'merchant_id,kind,id' }); if (error) return error.message; }
+    catch (e) { return e.message; }
+  }
+  rows.forEach(([kind, id, data]) => { db[kind][id] = { ...data, id }; }); if (DEMO) demoStore();
+}
+// Tovarning bazadagi hozirgi holati (boshqa telefonda sotilgan boʻlishi mumkin). Yoʻq boʻlsa null
+async function fresh(id) {
+  if (DEMO) return db.mitems[id] || null;
+  const { data, error } = await sb.from('records').select('data').eq('merchant_id', me.id).eq('kind', 'mitems').eq('id', id).maybeSingle();
+  if (error) throw error;
+  if (data) db.mitems[id] = { ...data.data, id }; else delete db.mitems[id];
+  return db.mitems[id] || null;
+}
+const bare = x => { const o = { ...x }; delete o.id; return o; };
 async function del(kind, id) {
   if (!DEMO) {
     try { const { error } = await sb.from('records').delete().eq('kind', kind).eq('id', id); if (error) return error.message; }
@@ -120,7 +148,7 @@ async function del(kind, id) {
   delete db[kind][id]; if (DEMO) demoStore();
 }
 async function load() {
-  const n = { mitems: {} };
+  const n = { mitems: {}, msales: {} };
   if (DEMO) {
     try { Object.assign(n, JSON.parse(localStorage.getItem(DKEY)) || {}); } catch (e) {}
     db = n; return;
@@ -150,6 +178,8 @@ function render() {
   const all = list(), here = all.filter(x => inCat(x, cur)), bor = here.filter(x => x.qty > 0).length;
   $('vList').hidden = view !== 'list'; $('vSet').hidden = view !== 'set';
   $('tot').innerHTML = [['all', here.length, 'Hammasi'], ['bor', bor, 'Bor'], ['yoq', here.length - bor, 'Yoʻq']].map(([k, n, t]) => `<button type="button" data-f="${k}" class="${filt === k ? 'on' : ''}" aria-pressed="${filt === k}"><b>${fmt(n)}</b><span>${t}</span></button>`).join('');
+  const td = sales().filter(s => s.date === today());
+  $('day').textContent = td.length ? `Bugun sotildi: ${fmt(td.reduce((t, s) => t + s.amount, 0))} soʻm (${fmt(td.reduce((t, s) => t + s.qty, 0))} ta)` : 'Bugun hali savdo yoʻq';
   if (view === 'set') return renderSet();
   const val = all.reduce((t, x) => t + (x.qty || 0) * (x.price || 0), 0), noP = all.filter(x => !x.price).length;
   $('total').innerHTML = `${fmt(val)}<small>soʻm</small>`;
@@ -174,12 +204,13 @@ const close = () => { $('ov').hidden = true; $('sh').innerHTML = ''; };
 function form(x) {
   const isNew = !x; x = x || { id: newId('m'), name: '', qty: 0, price: 0, cat: LEAF.some(c => c.id === cur) ? cur : '' };
   const opt = c => `<option value="${c.id}"${leafOf(x) === c ? ' selected' : ''}>${c.name}</option>`;
-  $('sh').innerHTML = `<h2>${isNew ? 'Yangi tovar' : 'Tovar'}</h2><form id="f" novalidate>
+  $('sh').innerHTML = `<h2>${isNew ? 'Yangi tovar' : esc(x.name)}</h2><form id="f" novalidate>
+    ${!isNew && x.qty > 0 ? `<button type="button" class="acc" id="fSell" style="width:100%;min-height:56px;font-size:19px;margin-bottom:6px">💰 Sotish</button><p style="margin:0 0 14px;color:var(--mut);font-size:14px">Pastda tovarning oʻzini oʻzgartirasiz, bu savdoga yozilmaydi.</p>` : ''}
     <label class="f"><span>Nomi</span><input id="fN" value="${esc(x.name)}" placeholder="Tovar nomi" autocomplete="off" maxlength="80"></label>
     <label class="f"><span>Boʻlimi</span><select id="fK"><option value="">Tanlang…</option>${CATS.map(c => c.sub ? `<optgroup label="${c.name}">${c.sub.map(opt).join('')}</optgroup>` : opt(c)).join('')}</select></label>
     <div class="f" style="margin-bottom:6px"><span>Doʻkonda nechta bor (0 boʻlsa — Yoʻq)</span></div>
     <div class="stp"><button type="button" data-d="-1" aria-label="Bittaga kamaytirish">−</button><input id="fQ" data-n inputmode="numeric" autocomplete="off" placeholder="0" value="${x.qty ? fmt(x.qty) : ''}" aria-label="Soni"><button type="button" data-d="1" aria-label="Bittaga koʻpaytirish">+</button></div>
-    <label class="f"><span>Narxi (1 dona), soʻm</span><input id="fP" data-n inputmode="numeric" autocomplete="off" placeholder="0" value="${x.price ? fmt(x.price) : ''}"></label>
+    <label class="f"><span>Asosiy narxi (1 dona), soʻm</span><input id="fP" data-n inputmode="numeric" autocomplete="off" placeholder="0" value="${x.price ? fmt(x.price) : ''}"></label>
     <p class="calc" id="fS" style="margin:0 0 4px"></p>
     <div class="aerr" id="fE" role="alert"></div>
     <div class="g2"><button type="button" id="fC">Bekor</button><button type="submit" class="acc" id="fGo">${isNew ? 'Qoʻshish' : 'Saqlash'}</button></div>
@@ -201,6 +232,7 @@ function form(x) {
     if (isNew && cur !== cat) { cur = cat; filt = 'all'; $('q').value = ''; } // yangi tovar koʻrinib tursin
     close(); render(); toast(isNew ? name + ' qoʻshildi' : 'Saqlandi');
   };
+  if ($('fSell')) $('fSell').onclick = () => sellForm(x.id);
   if ($('fDel')) $('fDel').onclick = async () => {
     if (!confirm(`«${x.name}» roʻyxatdan oʻchirilsinmi?`)) return;
     const err = await del('mitems', x.id);
@@ -209,13 +241,78 @@ function form(x) {
   };
 }
 
-/* ---------- Prime: rang ---------- */
+/* ---------- sotish: asosiy narx oʻzgarmaydi, shu safargi narx alohida yoziladi ---------- */
+function sellForm(id) {
+  const x = db.mitems[id]; if (!x) return;
+  const base = x.price || 0, cuts = [0, 5000, 10000].filter(c => base > c);
+  $('sh').innerHTML = `<h2>Sotish</h2><p style="margin:-2px 0 12px"><b>${esc(x.name)}</b><br><span style="color:var(--mut)">Doʻkonda ${fmt(x.qty)} ta · asosiy narxi ${base ? fmt(base) + ' soʻm' : 'yozilmagan'}</span></p><form id="f" novalidate>
+    <div class="f" style="margin-bottom:6px"><span>Nechta sotildi</span></div>
+    <div class="stp"><button type="button" data-d="-1" aria-label="Bittaga kamaytirish">−</button><input id="sQ" data-n inputmode="numeric" autocomplete="off" placeholder="0" value="1" aria-label="Nechta sotildi"><button type="button" data-d="1" aria-label="Bittaga koʻpaytirish">+</button></div>
+    <label class="f"><span>Nechadan sotdingiz (1 dona), soʻm</span><input id="sP" data-n inputmode="numeric" autocomplete="off" placeholder="0" value="${base ? fmt(base) : ''}"></label>
+    ${cuts.length ? `<div class="chs">${cuts.map(c => `<button type="button" data-p="${base - c}">${c ? '−' + fmt(c) : 'Asosiy narx'}</button>`).join('')}</div>` : ''}
+    <div class="note" id="sS"></div><div class="aerr" id="fE" role="alert"></div>
+    <div class="g2"><button type="button" id="fC">Bekor</button><button type="submit" class="acc" id="fGo">Sotildi</button></div></form>`;
+  $('toast').hidden = true; $('ov').hidden = false; $('sh').scrollTop = 0; $('fC').onclick = close;
+  const calc = () => {
+    const n = num($('sQ').value), p = num($('sP').value), d = base && p ? base - p : 0;
+    $('sS').innerHTML = `Jami: ${fmt(n)} × ${fmt(p)} = <b>${fmt(n * p)} soʻm</b>${d > 0 ? `<br>Tushib berildi: ${fmt(d)} soʻmdan, jami <b>${fmt(d * n)} soʻm</b>` : d < 0 ? `<br>Asosiy narxdan ${fmt(-d)} soʻm qimmat` : ''}`;
+    $('f').querySelectorAll('[data-p]').forEach(b => b.classList.toggle('on', +b.dataset.p === p));
+  }; calc();
+  $('f').oninput = e => { $('fE').textContent = ''; moneyFmt(e); calc(); };
+  $('f').onclick = e => {
+    const d = e.target.closest('[data-d]'), p = e.target.closest('[data-p]'); if (!d && !p) return;
+    if (d) { const n = Math.max(0, num($('sQ').value) + +d.dataset.d); $('sQ').value = n ? fmt(n) : ''; } else $('sP').value = fmt(+p.dataset.p);
+    $('fE').textContent = ''; calc();
+  };
+  $('f').onsubmit = async e => {
+    e.preventDefault();
+    const n = num($('sQ').value), price = num($('sP').value), bad = m => { if ($('fE')) { $('fGo').disabled = false; $('fE').textContent = m; } else warn(m); };
+    if (!n) return bad('Nechta sotilganini yozing');
+    if (!price) return bad('Nechadan sotganingizni yozing');
+    $('fGo').disabled = true;
+    let now; try { now = await fresh(id); } catch (x) { return bad('Saqlanmadi: ' + x.message + '. Internetni tekshiring.'); }
+    if (!now) return bad('Bu tovar roʻyxatdan oʻchirilgan');
+    if (n > (now.qty || 0)) return bad(now.qty ? `Doʻkonda faqat ${fmt(now.qty)} ta bor` : 'Bu tovar tugagan');
+    const sid = newId('s'), date = today(), time = nowTime();
+    const err = await saveMany([['mitems', id, { ...bare(now), qty: now.qty - n, date, time }], ['msales', sid, { item: id, name: now.name, cat: now.cat || '', qty: n, base: now.price || 0, price, amount: n * price, date, time, ts: Date.now() }]]);
+    if (err) return bad('Saqlanmadi: ' + err + '. Internetni tekshiring.');
+    close(); render(); toast(`${now.name}: ${fmt(n)} ta sotildi, ${fmt(n * price)} soʻm`, () => cancelSale(sid));
+  };
+}
+async function cancelSale(sid) {
+  const s = db.msales[sid]; if (!s || s.void) return;
+  let err; try {
+    const now = await fresh(s.item), rows = [['msales', sid, { ...bare(s), void: true }]];
+    if (now) rows.push(['mitems', s.item, { ...bare(now), qty: (now.qty || 0) + s.qty, date: today(), time: nowTime() }]);
+    err = await saveMany(rows);
+  } catch (x) { err = x.message; }
+  render(); toast(err ? 'Bekor boʻlmadi: ' + err : `Sotuv bekor qilindi, ${fmt(s.qty)} ta doʻkonga qaytdi`); return !err;
+}
+
+/* ---------- Prime: hisobot va rang ---------- */
 const plans = (arr, pre = '') => `<div class="plans">${(arr || []).map((p, i) => `<div class="plan${p.best ? ' best' : ''}">${p.best ? '<span class="tag">Eng foydali</span>' : ''}<b>${pre}${PLAN[i] || ''}</b><span class="pr">${esc(p.price)}</span></div>`).join('')}</div>`;
 const callBtn = t => CFG.phone ? `<a class="paycall" href="tel:${esc(CFG.phone)}">📞 ${t}</a>` : '';
-function sheet(html, closeText) { $('sh').innerHTML = html + `<button type="button" id="fC" style="width:100%;margin-top:12px">${closeText || 'Yopish'}</button>`; $('ov').hidden = false; $('sh').scrollTop = 0; $('fC').onclick = close; }
+function sheet(html, closeText) { $('sh').innerHTML = html + `<button type="button" id="fC" style="width:100%;margin-top:12px">${closeText || 'Yopish'}</button>`; $('toast').hidden = true; $('ov').hidden = false; $('sh').scrollTop = 0; $('fC').onclick = close; }
 function report() {
+  if (isPrime) {
+    sheet(`<h2>📊 Hisobot</h2>${prime ? `<p style="color:var(--mut);font-size:13px;margin:-6px 0 10px">⭐ Prime: ${dstr(prime)} gacha</p>` : ''}<div id="prRep"></div>`);
+    return drawRep();
+  }
   sheet(`<h2>⭐ Prime</h2>${prime ? `<div class="note">Prime muddati ${dstr(prime)} kuni tugagan.</div>` : ''}
-    <p>Ilovaga oʻzingiz yoqtirgan rangni tanlash Prime bilan ochiladi.</p>${plans(CFG.primePlans, 'Prime ')}${callBtn('Prime ulash uchun qoʻngʻiroq')}`);
+    <p>Kunlik, haftalik va oylik hisobot: qancha sotildi, nima koʻp va nima kam sotilyapti, qancha tushib berildi va grafiklar. Ilovaga oʻzingiz yoqtirgan rangni tanlash.</p>${plans(CFG.primePlans, 'Prime ')}${callBtn('Prime ulash uchun qoʻngʻiroq')}`);
+}
+function drawRep() {
+  const nameOf = s => db.mitems[s.item]?.name || s.name;
+  window.PrimeReports.render($('prRep'), {
+    events: sales().map(s => ({ date: s.date, time: s.time, item: nameOf(s), qty: s.qty, amount: s.amount, deal: s.id })), catalog: list().map(x => x.name), today: today(), lang: 'lat',
+    extra: ev => {
+      const a = ev.map(e => db.msales[e.deal]).filter(Boolean).sort((x, y) => (y.date + y.time).localeCompare(x.date + x.time) || y.ts - x.ts), cut = a.reduce((t, s) => t + cutOf(s), 0);
+      const g = LEAF.concat(NOCAT).map(c => { const z = a.filter(s => leafOf(s) === c); return { c, n: z.reduce((t, s) => t + s.qty, 0), m: z.reduce((t, s) => t + s.amount, 0) }; }).filter(z => z.n).sort((x, y) => y.m - x.m);
+      return `<h4>🏷️ Asosiy narxdan tushib berildi</h4><div class="note"><b style="font-size:20px">${fmt(cut)} soʻm</b></div>
+        <h4>🗂️ Boʻlimlar boʻyicha</h4>${g.map(z => `<div class="sale"><span class="who"><b>${z.c.ic} ${z.c.name}</b><span>${fmt(z.n)} ta</span></span><span class="m">${fmt(z.m)} soʻm</span></div>`).join('')}
+        <h4>🧾 Sotuvlar (${a.length})</h4>${a.slice(0, 100).map(s => `<div class="sale"><span class="who"><b>${esc(nameOf(s))}</b><span>${dstr(s.date)} ${esc(s.time)} · ${fmt(s.qty)} ta × ${fmt(s.price)}${cutOf(s) ? ` · asosiysi ${fmt(s.base)}` : ''}</span></span><span class="m">${fmt(s.amount)}</span><button type="button" data-sdel="${esc(s.id)}" aria-label="Sotuvni bekor qilish">✕</button></div>`).join('')}${a.length > 100 ? '<p class="pr-muted">Oxirgi 100 tasi koʻrsatildi</p>' : ''}`;
+    }
+  });
 }
 // Muddat tugashiga 7 kun yoki kam qolganda har kirishda eslatadi (Qarz daftaridagi kabi)
 function remind() {
@@ -294,6 +391,12 @@ $('tot').addEventListener('click', e => { const b = e.target.closest('[data-f]')
 $('ov').addEventListener('click', e => { if (e.target.id === 'ov') close(); });
 document.addEventListener('keydown', e => { if (e.key === 'Escape') close(); });
 $('gear').onclick = () => go('set');
+$('rep').onclick = report;
+$('sh').addEventListener('click', async e => {
+  const b = e.target.closest('[data-sdel]'); if (!b) return;
+  const s = db.msales[b.dataset.sdel]; if (!s || !confirm(`${s.name}, ${fmt(s.qty)} ta, ${fmt(s.amount)} soʻm. Shu sotuv bekor qilinsinmi? Tovar doʻkonga qaytadi.`)) return;
+  b.disabled = true; await cancelSale(s.id); if ($('prRep')) drawRep();
+});
 $('vSet').addEventListener('submit', e => { if (e.target.id === 'fShop') saveShop(e); });
 $('vSet').addEventListener('click', e => {
   if (e.target.closest('[data-back]')) return go('list');
