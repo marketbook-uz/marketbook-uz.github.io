@@ -15,6 +15,11 @@
 <link rel="stylesheet" href="style.css?v=14">
 <style>
   header.adm{background:var(--ink);color:var(--bg)}
+  :root[data-col] header.adm{background:var(--hdr);color:var(--hdrInk)}
+  .top2{min-height:54px;font-size:17px}
+  .kp{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:6px 0 4px}.kp div{background:var(--card);border-radius:12px;padding:10px 12px}.kp b{display:block;font:800 24px/1.1 "Roboto Condensed",sans-serif}.kp span{font-size:13px;color:var(--mut)}
+  .sale{display:flex;align-items:center;gap:10px;padding:10px 2px;border-bottom:1px solid var(--line)}.sale .who{flex:1;min-width:0}.sale .who b{display:block;font-size:16px;overflow-wrap:anywhere}.sale .who span{display:block;font-size:13px;color:var(--mut)}.sale .m{font-weight:600;white-space:nowrap}.sale button{flex:none;width:44px;min-height:44px;padding:0;border:0;background:none;color:var(--mut);font-size:18px}
+  .days{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}.days button.on{background:var(--ink);color:var(--bg);border-color:var(--ink)}
   .stats{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;padding:14px 16px 20px}
   .stats div{background:rgba(127,127,127,.18);border-radius:12px;padding:8px 6px;text-align:center}
   .stats b{display:block;font:800 26px "Roboto Condensed",sans-serif}
@@ -110,9 +115,10 @@
   <section class="rem" id="rem" hidden>
     <button type="button" class="remh" id="remH"><span>⏰ Toʻlov eslatmasi</span><b id="remN">0</b><i id="remA">▾</i></button>
     <div class="remr" id="remR"></div>
-    <p class="remp">Muddati 3 kun ichida tugaydigan yoki yaqinda tugaganlar. Tugmani bosing — tayyor xabar ochiladi.</p>
+    <p class="remp">Muddati <span id="remD">3</span> kun ichida tugaydigan yoki yaqinda tugaganlar. Tugmani bosing — tayyor xabar ochiladi.</p>
     <ul id="remL"></ul>
   </section>
+  <div class="g2" style="margin-bottom:12px"><button type="button" class="acc top2" id="repB">📊 Hisobot</button><button type="button" class="top2" id="setB">⚙️ Sozlamalar</button></div>
   <button type="button" class="zbtn" id="zx"><span><b>💾 Zaxira nusxa</b><small id="zxS">Tekshirilmoqda…</small></span><i>›</i></button>
   <div class="bar"><input id="q" type="search" placeholder="Raqam yoki doʻkon nomi" aria-label="Qidirish"><button id="add" class="pri">+ Hisob ochish</button></div>
   <div class="filt" id="filt">
@@ -133,7 +139,9 @@
 
 <script src="config.js"></script>
 <script src="vendor/supabase-2.120.0.js"></script>
-<script src="admin.js?v=21"></script>
+<script src="prime/reports.js?v=15"></script>
+<script src="prime/yozuv.js?v=2"></script>
+<script src="admin.js?v=22"></script>
 <script src="newyear.js?v=14"></script>
 </body>
 </html>

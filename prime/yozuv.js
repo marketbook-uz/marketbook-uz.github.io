@@ -2,7 +2,7 @@
    Yozuv.start(true) chaqirilsa, sahifadagi matn (keyin chizilganlari ham) o'girilib turadi.
    Foydalanuvchi yozgan matn o'zgarmasin: Yozuv.u(matn) ichida bering. confirm/alert uchun: Yozuv.T(matn). */
 (function () {
-  const A = '\uE000', B = '\uE001', KEEP = /^(MEDGO|MarketBook|Prime|Safari|Telegram|SMS|HTTPS?)$/i, ATTR = ['placeholder', 'aria-label', 'label'];
+  const A = '\uE000', B = '\uE001', KEEP = /^(MEDGO|MarketBook|Prime|Safari|Telegram|SMS|Claude|Supabase|Run|HTTPS?)$/i, ATTR = ['placeholder', 'aria-label', 'label'];
   const M = { a: 'а', b: 'б', d: 'д', f: 'ф', g: 'г', h: 'ҳ', i: 'и', j: 'ж', k: 'к', l: 'л', m: 'м', n: 'н', o: 'о', p: 'п', q: 'қ', r: 'р', s: 'с', t: 'т', u: 'у', v: 'в', x: 'х', y: 'й', z: 'з', "o'": 'ў', "g'": 'ғ', sh: 'ш', ch: 'ч', ya: 'я', yo: 'ё', yu: 'ю', ye: 'е', "'": 'ъ' };
   let on = false;
   const word = w => KEEP.test(w) ? w : w.replace(/tsiya/g, 'ция').replace(/yo'|o'|g'|sh|ch|y[aoue]|e|[a-z']/gi, (m, i, s) => {
