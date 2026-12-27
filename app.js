@@ -175,7 +175,7 @@ function render() {
   if (view === 'orders') {
     const os = open.sort((a, b) => key(a).localeCompare(key(b)));
     put('olist', os.length ? os.map(t => `<li class="tx"><div class="who"><b>${esc(clients[t.cid]?.name || '—')}</b><div class="s">${dt(t)} · ${desc(t)}</div></div>
-      <div class="amt">${fmt(t.amount)}</div><button data-done="${esc(t.id)}" class="acc">Берилди</button></li>`).join('')
+      <div class="amt">${fmt(t.amount)}</div><button data-done="${esc(t.id)}" class="acc">Берилди</button><button class="x" data-del="${esc(t.id)}" aria-label="Ўчириш">×</button></li>`).join('')
       : '<li class="empty">Очиқ заказ йўқ</li>');
   }
 
@@ -866,7 +866,7 @@ document.querySelector('main').addEventListener('click', e => {
 function delTx(id) {
     const t = txs[id]; if (!t) return;
     const back = t.type === 'sale' || t.type === 'dona' ? (t.items || []).filter(i => i.sid && stock[i.sid]) : [];
-    confirmDel(`${KIND[t.type]}: ${fmt(t.amount)} сўм (${dt(t)}) ўчирилсинми?${back.length ? ' Дўконга қайтади: ' + back.map(i => `${esc(stock[i.sid].name)} ${fmt(i.qty)} та`).join(', ') + '.' : ''}`, () => {
+    confirmDel(`${KIND[t.type]}: ${fmt(t.amount)} сўм (${dt(t)}) ўчирилсинми?${t.type === 'order' ? ' Қарзи ҳам, дўкондаги товар ҳам ўзгармайди.' : ''}${back.length ? ' Дўконга қайтади: ' + back.map(i => `${esc(stock[i.sid].name)} ${fmt(i.qty)} та`).join(', ') + '.' : ''}`, () => {
       const undo = [['tx/' + t.id, strip(t)]];
       back.forEach(i => { const now = stock[i.sid]; if (!now) return; if (!undo.some(([p]) => p === 'shop/' + i.sid)) undo.push(['shop/' + i.sid, { ...now }]); save('shop/' + i.sid, { ...now, qty: (now.qty || 0) + i.qty, date: today(), time: nowTime() }); });
       remove('tx/' + t.id); lastDel = undo; toast('Ёзув ўчирилди'); render();
