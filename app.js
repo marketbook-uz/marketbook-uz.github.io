@@ -63,7 +63,8 @@ const found = (text, q) => Math.max(...(/[а-яёғқҳў]/i.test(q) ? ['u'] : [
 const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
 const telOf = ph => String(ph || '').replace(/[^\d+]/g, '');
 const PHONE_SVG = '<svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M6.6 10.8a15.1 15.1 0 0 0 6.6 6.6l2.2-2.2a1 1 0 0 1 1-.25 11.4 11.4 0 0 0 3.6.57 1 1 0 0 1 1 1V20a1 1 0 0 1-1 1A17 17 0 0 1 3 4a1 1 0 0 1 1-1h3.5a1 1 0 0 1 1 1c0 1.25.2 2.45.57 3.57a1 1 0 0 1-.25 1z"/></svg>';
-const KIND = { start: 'Бошланғич қарз', sale: 'Қарзга берилди', pay: 'Тўлов олинди', order: 'Заказ' };
+const KIND = { start: 'Бошланғич қарз', sale: 'Қарзга берилди', pay: 'Тўлов олинди', order: 'Заказ', dona: 'Донага сотилди' }; // dona: мижозсиз, қарзга ёзилмайди
+const whoOf = t => t.type === 'dona' ? 'Донага' : esc(clients[t.cid]?.name || '—'), whoTxt = t => t.type === 'dona' ? 'Донага' : u(clients[t.cid]?.name || '—');
 const KINDS = ['clients', 'tx', 'shop', 'needs', 'products'];
 
 /* ---------- ҳолат ---------- */
@@ -452,30 +453,32 @@ function dayData(d) {
   const by = k => list.filter(t => t.type === k);
   const tot = a => a.reduce((s, t) => s + t.amount, 0);
   const prod = {};
-  by('sale').forEach(t => (t.items || (t.qty ? [{ product: t.product, qty: t.qty }] : [])).forEach(i => prod[i.product || '—'] = (prod[i.product || '—'] || 0) + i.qty));
+  const given = list.filter(t => t.type === 'sale' || t.type === 'dona');
+  given.forEach(t => (t.items || (t.qty ? [{ product: t.product, qty: t.qty }] : [])).forEach(i => prod[i.product || '—'] = (prod[i.product || '—'] || 0) + i.qty));
   const newC = Object.values(clients).filter(c => c.created === d).length;
-  const cl = [...new Set(list.map(t => t.cid))].map(cid => {
+  const cl = [...new Set(list.filter(t => t.type !== 'dona').map(t => t.cid))].map(cid => {
     const m = list.filter(t => t.cid === cid), f = k => m.filter(t => t.type === k);
     return { name: clients[cid]?.name || '—', sale: f('sale'), order: f('order'), pay: tot(f('pay')), bal: bal(cid) };
   });
-  const shop = by('sale').flatMap(t => (t.items || []).filter(i => i.sid).map(i => ({ time: tm(t), who: clients[t.cid]?.name || '—', product: i.product, qty: i.qty, tur: turT(i), sum: i.qty * i.price })));
+  const shop = given.flatMap(t => (t.items || []).filter(i => i.sid).map(i => ({ time: tm(t), who: whoOf(t), whoT: whoTxt(t), product: i.product, qty: i.qty, tur: t.type === 'dona' ? '' : turT(i), sum: i.qty * i.price })));
   const nGot = Object.values(needs).filter(n => n.bought && n.bdate === d).sort((a, b) => (a.btime || '').localeCompare(b.btime || ''));
   const nOpen = d === today() ? Object.values(needs).filter(n => !n.bought) : [];
-  return { shop, nGot, nOpen, list, sale: by('sale'), pay: by('pay'), order: by('order'), start: by('start'), tot, prod, newC, cl };
+  return { shop, nGot, nOpen, list, sale: by('sale'), dona: by('dona'), pay: by('pay'), order: by('order'), start: by('start'), tot, prod, newC, cl };
 }
 const clLine = (c, tot) => [c.sale.length ? `${c.sale.length} марта маҳсулот берилди: ${fmt(tot(c.sale))} сўм` : '', c.order.length ? `${c.order.length} та заказ олинди: ${fmt(tot(c.order))} сўм` : '', c.pay ? `${fmt(c.pay)} сўм пул берди` : '', `ҳозирги қарзи: ${fmt(Math.max(0, c.bal))} сўм`].filter(Boolean).join(' · ');
 function dayText(d) {
   const r = dayData(d), shop = me.user_metadata?.shop;
   const L = [`${shop ? u(shop) + ' · ' : ''}Кун ҳисоботи: ${dstr(d)}`, `Тайёрланди: ${dstr(today())} ${nowTime()}`, ''];
   L.push(`Қарзга берилди: ${fmt(r.tot(r.sale))} сўм (${r.sale.length} та)`);
+  if (r.dona.length) L.push(`Донага сотилди: ${fmt(r.tot(r.dona))} сўм (${r.dona.length} та)`);
   L.push(`Тўлов олинди: ${fmt(r.tot(r.pay))} сўм (${r.pay.length} та)`);
   L.push(`Янги заказлар: ${fmt(r.tot(r.order))} сўм (${r.order.length} та)`);
   if (r.start.length) L.push(`Бошланғич қарз киритилди: ${fmt(r.tot(r.start))} сўм`);
   const pk = Object.keys(r.prod);
   if (pk.length) { L.push('', 'Берилган маҳсулотлар:'); pk.forEach(k => L.push(`  ${u(k)}: ${fmt(r.prod[k])} та`)); }
-  if (r.shop.length) { L.push('', `Дўкондан берилди (жами ${fmt(r.shop.reduce((a, i) => a + i.qty, 0))} та, ${fmt(r.shop.reduce((a, i) => a + i.sum, 0))} сўм):`); r.shop.forEach(i => L.push(`  ${i.time} ${u(i.who)} — ${u(i.product)} ${fmt(i.qty)} та${i.tur} — ${fmt(i.sum)} сўм`)); }
+  if (r.shop.length) { L.push('', `Дўкондан берилди (жами ${fmt(r.shop.reduce((a, i) => a + i.qty, 0))} та, ${fmt(r.shop.reduce((a, i) => a + i.sum, 0))} сўм):`); r.shop.forEach(i => L.push(`  ${i.time} ${i.whoT} — ${u(i.product)} ${fmt(i.qty)} та${i.tur} — ${fmt(i.sum)} сўм`)); }
   if (r.cl.length) { L.push('', 'Мижозлар бўйича:'); r.cl.forEach(c => L.push(`  ${u(c.name)}: ${clLine(c, r.tot)}`)); }
-  if (r.list.length) { L.push('', 'Барча ёзувлар:'); r.list.forEach(t => L.push(`  ${tm(t)} ${u(clients[t.cid]?.name || '—')} · ${KIND[t.type]} · ${t.type === 'pay' ? '−' : ''}${fmt(t.amount)} сўм`)); }
+  if (r.list.length) { L.push('', 'Барча ёзувлар:'); r.list.forEach(t => L.push(`  ${tm(t)} ${whoTxt(t)} · ${KIND[t.type]} · ${t.type === 'pay' ? '−' : ''}${fmt(t.amount)} сўм`)); }
   if (r.nGot.length) { L.push('', `Олинган маҳсулотлар (жами ${fmt(r.nGot.reduce((t, n) => t + (n.sum || 0), 0))} сўм):`); r.nGot.forEach(n => L.push(`  ${n.btime} ${u(n.name)}${n.qty ? ' — ' + u(n.qty) : ''}${n.sum ? ' — ' + fmt(n.sum) + ' сўм' : ''}`)); }
   if (r.nOpen.length) { L.push('', 'Ҳали олинмаган (керакли):'); r.nOpen.forEach(n => L.push(`  ${u(n.name)}${n.qty ? ' — ' + u(n.qty) : ''}${n.sum ? ' — ' + fmt(n.sum) + ' сўм' : ''}`)); }
   L.push('', `Жами қарзлар ҳозир: ${fmt(Object.keys(clients).reduce((s, id) => s + Math.max(0, bal(id)), 0))} сўм`);
@@ -487,15 +490,16 @@ function dayView(d) {
       <div class="d"><span>Қарзга берилди (${r.sale.length})</span><b>${fmt(r.tot(r.sale))}</b></div>
       <div class="p"><span>Тўлов олинди (${r.pay.length})</span><b>${fmt(r.tot(r.pay))}</b></div>
       <div><span>Янги заказлар (${r.order.length})</span><b>${fmt(r.tot(r.order))}</b></div>
-      <div><span>Янги мижозлар</span><b>${r.newC}</b></div></div>
+      <div><span>Янги мижозлар</span><b>${r.newC}</b></div>
+      ${r.dona.length ? `<div class="p" style="grid-column:1/-1"><span>Донага сотилди (${r.dona.length})</span><b>${fmt(r.tot(r.dona))}</b></div>` : ''}</div>
     ${r.start.length ? `<div class="note">Бошланғич қарз киритилди: ${fmt(r.tot(r.start))} сўм</div>` : ''}
     ${pk.length ? '<h3>Берилган маҳсулотлар</h3>' + pk.map(k => `<div class="pr"><span>${esc(k)}</span><b>${fmt(r.prod[k])} та</b></div>`).join('') : ''}
-    ${r.shop.length ? `<h3>Дўкондан берилди · ${fmt(r.shop.reduce((a, i) => a + i.qty, 0))} та</h3>` + r.shop.map(i => `<div class="pr"><span>${i.time} · ${esc(i.who)} — ${esc(i.product)} ${fmt(i.qty)} та${i.tur}</span><b>${fmt(i.sum)} сўм</b></div>`).join('') : ''}
+    ${r.shop.length ? `<h3>Дўкондан берилди · ${fmt(r.shop.reduce((a, i) => a + i.qty, 0))} та</h3>` + r.shop.map(i => `<div class="pr"><span>${i.time} · ${i.who} — ${esc(i.product)} ${fmt(i.qty)} та${i.tur}</span><b>${fmt(i.sum)} сўм</b></div>`).join('') : ''}
     ${r.cl.length ? '<h3>Мижозлар бўйича</h3>' + r.cl.map(c => `<div class="cr"><b>${esc(c.name)}</b><div class="s">${clLine(c, r.tot)}</div></div>`).join('') : ''}
     ${r.nGot.length ? `<h3>Олинган маҳсулотлар · жами ${fmt(r.nGot.reduce((t, n) => t + (n.sum || 0), 0))} сўм</h3>` + r.nGot.map(n => `<div class="pr"><span>${esc(n.btime)} · ${esc(n.name)}${n.qty ? ' — ' + esc(n.qty) : ''}</span><b>${n.sum ? fmt(n.sum) + ' сўм' : ''}</b></div>`).join('') : ''}
     ${r.nOpen.length ? '<h3>Ҳали олинмаган</h3>' + r.nOpen.map(n => `<div class="pr"><span style="color:var(--acc)">${esc(n.name)}${n.qty ? ' — ' + esc(n.qty) : ''}</span><b>${n.sum ? fmt(n.sum) + ' сўм' : ''}</b></div>`).join('') : ''}
-    <h3>Барча ёзувлар</h3><ul>${r.list.length ? r.list.map(t => `<li class="tx"><div class="who"><b>${esc(clients[t.cid]?.name || '—')}</b><div class="s">${tm(t)} · ${KIND[t.type]}${desc(t) ? ' · ' + desc(t) : ''}</div></div>
-      <div class="amt ${t.type === 'pay' ? 'p' : t.type === 'order' ? '' : 'd'}" style="font-size:18px">${t.type === 'pay' ? '−' : ''}${fmt(t.amount)}</div></li>`).join('') : '<li class="empty">Бу кунда ёзув йўқ</li>'}</ul>`);
+    <h3>Барча ёзувлар</h3><ul>${r.list.length ? r.list.map(t => `<li class="tx"><div class="who"><b>${whoOf(t)}</b><div class="s">${tm(t)} · ${KIND[t.type]}${desc(t) ? ' · ' + desc(t) : ''}</div></div>
+      <div class="amt ${t.type === 'pay' || t.type === 'dona' ? 'p' : t.type === 'order' ? '' : 'd'}" style="font-size:18px">${t.type === 'pay' ? '−' : ''}${fmt(t.amount)}</div>${t.type === 'dona' ? `<button type="button" class="x" data-ddel="${esc(t.id)}" aria-label="Ўчириш">×</button>` : ''}</li>`).join('') : '<li class="empty">Бу кунда ёзув йўқ</li>'}</ul>`);
 }
 function dayReport() {
   openForm(`<h2>Кун ҳисоботи</h2>
@@ -507,6 +511,7 @@ function dayReport() {
       return false;
     });
   dayView(today());
+  $('rep').addEventListener('click', e => { const b = e.target.closest('[data-ddel]'); if (b) delTx(b.dataset.ddel); });
   $('rd').addEventListener('change', () => { txt('cp', 'Нусха олиш'); dayView($('rd').value || today()); });
 }
 
@@ -515,7 +520,7 @@ function dayReport() {
 function primeEvents() {
   const ev = [];
   for (const t of Object.values(txs)) {
-    if (t.type !== 'sale' || !t.date) continue;
+    if ((t.type !== 'sale' && t.type !== 'dona') || !t.date) continue;
     const who = clients[t.cid]?.name || '', time = tm(t);
     const it = t.items || (t.qty ? [{ product: t.product, qty: t.qty, price: t.price }] : []);
     if (!it.length) { ev.push({ date: t.date, time, item: '', qty: 0, amount: +t.amount || 0, who, deal: t.id }); continue; }
@@ -615,7 +620,7 @@ function stockForm(id) {
     ${field('Сони (та)', `<input id="sqn" data-n inputmode="numeric" placeholder="0">`)}
     <div class="sact"><button type="button" class="acc" data-op="add">+ Қўшиш</button><button type="button" class="pri" data-op="sub">− Айириш</button><button type="button" data-op="set">Аниқ сон</button></div>
     <div class="aerr" id="sqE" role="alert"></div>
-    <p class="s" style="color:var(--mut);font-size:13px;margin:-4px 0 12px">Айиришда кимга берганингизни танлайсиз, қарзига ёзилади. Санаб тўғрилаш учун «Аниқ сон».</p>
+    <p class="s" style="color:var(--mut);font-size:13px;margin:-4px 0 12px">Айиришда «Оптом» бўлса, кимга берганингизни танлайсиз, қарзига ёзилади. «Донага» бўлса, мижоз сўралмайди. Санаб тўғрилаш учун «Аниқ сон».</p>
     <div class="g2">${field('Номи', `<input id="sname" value="${esc(x.name)}">`)}${field('Оптом нархи (1 та), сўм', `<input id="sprice" data-n inputmode="numeric" placeholder="0" value="${x.price ? fmt(x.price) : ''}">`)}</div>
     <div class="btns" style="margin-top:4px"><button type="button" id="sdel" class="ghost danger" style="flex:none">Ўчириш</button><button type="button" data-cancel>Ёпиш</button><button type="button" id="sren">Сақлаш</button></div>`, () => false);
   const putS = (data, msg) => { const now = stock[id] || x, prev = { ...now }; save('shop/' + id, { ...now, ...data, date: today(), time: nowTime() }); closeForm(); render(); lastDel = [['shop/' + id, prev]]; toast(msg); };
@@ -642,7 +647,7 @@ function giveForm(id, n) {
   const last = {}; Object.values(txs).forEach(t => { const k = key(t); if (!last[t.cid] || k > last[t.cid]) last[t.cid] = k; });
   const ids = Object.keys(clients).sort((a, b) => (last[b] || '').localeCompare(last[a] || '') || clients[a].name.localeCompare(clients[b].name));
   let pick = '', fresh = '', dona = false; // dona: донага сотилди (нархи қўлда), бўлмаса дўкондаги оптом нархда
-  openForm(`<h2>Кимга бердингиз?</h2>
+  openForm(`<h2 id="gH">Кимга бердингиз?</h2>
     <div class="note" style="margin-bottom:12px"><b>${esc(x.name)}</b> · ${fmt(n)} та <span style="white-space:nowrap">(дўконда ${fmt((x.qty || 0) - n)} та қолади)</span></div>
     <div class="scr gt" id="gt"><button type="button" data-tur="" class="on">Оптом нарх<small>${x.price ? fmt(x.price) + ' сўм' : 'ёзилмаган'}</small></button><button type="button" data-tur="1">Донага<small>нархини ўзингиз ёзасиз</small></button></div>
     <label class="f"><span id="gpL">Оптом нархи (1 та), сўм</span><input id="gp" data-nf data-n inputmode="numeric" placeholder="0" value="${x.price ? fmt(x.price) : ''}"></label>
@@ -652,18 +657,25 @@ function giveForm(id, n) {
     <div class="aerr" id="gE" role="alert"></div>
     ${btns('Бердим')}`, () => {
       const price = num($('gp').value), have = stock[id]?.qty || 0;
-      if (!pick) { txt('gE', 'Аввал мижозни танланг'); return false; }
+      if (!dona && !pick) { txt('gE', 'Аввал мижозни танланг'); return false; }
       if (!price) { txt('gE', 'Нархни ёзинг'); $('gp').focus(); return false; }
       if (n > have) { txt('gE', `Дўконда фақат ${fmt(have)} та бор`); return false; }
+      if (dona) {
+        saveAll([['shop/' + id, { ...stock[id], qty: have - n, date: today(), time: nowTime() }],
+          ['tx/' + uid(), { type: 'dona', amount: n * price, date: today(), time: nowTime(), ts: Date.now(), note: '', items: [{ product: x.name, qty: n, price, sid: id, tur: 'dona' }] }]], `Донага: ${fmt(n)} та ${u(x.name)} сотилди`);
+        return;
+      }
       if (pick !== '_new' && !clients[pick]) { txt('gE', 'Аввал мижозни танланг'); pick = ''; list(); return false; }
       const isNew = pick === '_new', cid = isNew ? uid() : pick, name = isNew ? fresh : clients[cid].name, prev = { ...stock[id] }, tid = uid();
       const rows = [['shop/' + id, { ...prev, qty: have - n, date: today(), time: nowTime() }],
-        ['tx/' + tid, { cid, type: 'sale', amount: n * price, date: today(), time: nowTime(), ts: Date.now(), note: '', items: [{ product: x.name, qty: n, price, sid: id, tur: dona ? 'dona' : 'optom' }] }]];
+        ['tx/' + tid, { cid, type: 'sale', amount: n * price, date: today(), time: nowTime(), ts: Date.now(), note: '', items: [{ product: x.name, qty: n, price, sid: id, tur: 'optom' }] }]];
       if (isNew) rows.push(['clients/' + cid, { name, phone: '', note: '', created: today() }]);
       saveAll(rows, `${u(name)}: ${fmt(n)} та ${u(x.name)} берилди`);
     });
   const sum = () => {
-    const price = num($('gp').value), a = n * price, b = pick && pick !== '_new' ? bal(pick) : 0;
+    const price = num($('gp').value), a = n * price;
+    if (dona) return put('gs', `Жами: ${fmt(n)} × ${fmt(price)} = <b>${fmt(a)} сўм</b><br>Қарзга ёзилмайди`);
+    const b = pick && pick !== '_new' ? bal(pick) : 0;
     const dup = pick && Object.values(txs).find(t => t.cid === pick && t.type === 'sale' && t.date === today() && (t.items || []).some(i => i.qty === n && (i.sid ? i.sid === id : i.price === price)));
     put('gs', `Жами: ${fmt(n)} × ${fmt(price)} = <b>${fmt(a)} сўм</b>${pick ? `<br>${esc(pick === '_new' ? fresh : clients[pick]?.name)} қарзи: ${fmt(b)} → <b>${fmt(b + a)} сўм</b>` : ''}${dup ? `<br><b style="color:var(--acc)">⚠️ Бугун соат ${tm(dup)} да шу мижозга ${fmt(n)} та ёзилган. Икки марта ёзилмасин.</b>` : ''}`);
   };
@@ -679,6 +691,7 @@ function giveForm(id, n) {
   $('gt').addEventListener('click', e => {
     const b = e.target.closest('[data-tur]'); if (!b || !!b.dataset.tur === dona) return;
     dona = !dona; $('gt').querySelectorAll('button').forEach(z => z.classList.toggle('on', z === b)); txt('gE', '');
+    $('gq').hidden = $('gl').hidden = dona; txt('gH', dona ? 'Донага сотиш' : 'Кимга бердингиз?'); txt($('frm').querySelector('[type=submit]'), dona ? 'Сотдим' : 'Бердим');
     put('gpL', dona ? 'Донага нархи (1 та), сўм' : 'Оптом нархи (1 та), сўм'); $('gp').value = !dona && x.price ? fmt(x.price) : ''; if (dona) $('gp').focus(); sum();
   });
   $('gq').addEventListener('input', list); $('gp').addEventListener('input', () => { txt('gE', ''); sum(); });
@@ -798,16 +811,17 @@ document.querySelector('main').addEventListener('click', e => {
   else if (el.dataset.payfor) txForm('pay', el.dataset.payfor);
   else if (el.dataset.add) txForm(el.dataset.add);
   else if (el.dataset.done) { const t = txs[el.dataset.done]; if (t) { const n = strip(t); n.type = 'sale'; n.note = (n.note ? n.note + ' · ' : '') + 'заказдан'; n.date = today(); n.time = nowTime(); n.ts = Date.now(); delete n.status; save('tx/' + t.id, n); toast('Қарзга ўтказилди'); lastDel = [['tx/' + t.id, strip(t)]]; render(); } }
-  else if (el.dataset.del) {
-    const t = txs[el.dataset.del]; if (!t) return;
-    const back = t.type === 'sale' ? (t.items || []).filter(i => i.sid && stock[i.sid]) : [];
+  else if (el.dataset.del) delTx(el.dataset.del);
+});
+function delTx(id) {
+    const t = txs[id]; if (!t) return;
+    const back = t.type === 'sale' || t.type === 'dona' ? (t.items || []).filter(i => i.sid && stock[i.sid]) : [];
     confirmDel(`${KIND[t.type]}: ${fmt(t.amount)} сўм (${dt(t)}) ўчирилсинми?${back.length ? ' Дўконга қайтади: ' + back.map(i => `${esc(stock[i.sid].name)} ${fmt(i.qty)} та`).join(', ') + '.' : ''}`, () => {
       const undo = [['tx/' + t.id, strip(t)]];
       back.forEach(i => { const now = stock[i.sid]; if (!now) return; if (!undo.some(([p]) => p === 'shop/' + i.sid)) undo.push(['shop/' + i.sid, { ...now }]); save('shop/' + i.sid, { ...now, qty: (now.qty || 0) + i.qty, date: today(), time: nowTime() }); });
       remove('tx/' + t.id); lastDel = undo; toast('Ёзув ўчирилди'); render();
     });
-  }
-});
+}
 
 /* ---------- кириш ---------- */
 let amode = 'in';
