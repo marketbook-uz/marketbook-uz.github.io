@@ -159,3 +159,5 @@ h3{font-size:15px;color:var(--mut);font-weight:600;margin:18px 0 4px}
 .pkl input{width:24px;height:24px;flex:none;margin:0;accent-color:var(--acc)}
 .pkl b{flex:1;min-width:0;overflow-wrap:anywhere}
 .pkl span{font-size:13px;color:var(--mut);white-space:nowrap}
+.tkl label{gap:8px}.tkl input{width:84px;flex:none;min-height:42px;padding:8px;text-align:right}
+.unt{width:100%;margin:10px 0 12px;border-color:var(--acc);color:var(--acc);line-height:1.3;padding:10px}.unt small{display:block;font-weight:400;opacity:.8}
